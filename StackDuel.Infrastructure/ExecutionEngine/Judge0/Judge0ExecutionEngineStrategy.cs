@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.WebUtilities;
 using StackDuel.Application.Configuration;
 using StackDuel.Application.ExecutionEngine;
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -17,6 +18,8 @@ internal sealed class Judge0ExecutionEngineStrategy(HttpClient http, Judge0Optio
     };
 
     private const int BatchSize = 20;
+
+    private const string TruncationNoticeFormat = "\n... output truncated at {0} KB ...";
 
     public async Task<IReadOnlyList<ExecutionEngineResult>> SubmitBatchAsync(
         IReadOnlyList<ExecutionEngineSubmission> submissions,
@@ -53,6 +56,8 @@ internal sealed class Judge0ExecutionEngineStrategy(HttpClient http, Judge0Optio
                                 : Convert.ToBase64String(s.AdditionalFiles),
                             CpuTimeLimit = s.TimeLimitMs.HasValue ? (double?)s.TimeLimitMs.Value / 1000.0 : null,
                             MemoryLimit = s.MemoryLimitKb,
+                            WallTimeLimit = options.WallTimeLimitInSeconds,
+                            MaxFileSize = options.MaxOutputSizeKb,
                             CallbackUrl = callbackUrl,
                         }),
                     ],
@@ -127,9 +132,9 @@ internal sealed class Judge0ExecutionEngineStrategy(HttpClient http, Judge0Optio
                     allResults.AddRange(
                         batchResult.Submissions.Select(s => new ExecutionEngineResult(
                             Token: s.Token,
-                            Stdout: Decode(s.Stdout),
-                            Stderr: Decode(s.Stderr),
-                            CompileOutput: Decode(s.CompileOutput),
+                            Stdout: DecodeWithinOutputLimit(s.Stdout),
+                            Stderr: DecodeWithinOutputLimit(s.Stderr),
+                            CompileOutput: DecodeWithinOutputLimit(s.CompileOutput),
                             RuntimeMs: s.Time.HasValue ? (int?)(s.Time.Value * 1000) : null,
                             MemoryUsedKb: s.Memory,
                             Status: MapStatus(s.Status?.Id ?? 0)
@@ -175,6 +180,36 @@ internal sealed class Judge0ExecutionEngineStrategy(HttpClient http, Judge0Optio
         };
 
         return QueryHelpers.AddQueryString($"{options.PublicBaseUrl.TrimEnd('/')}/api/v1/judge0/callback", query);
+    }
+
+    private string? DecodeWithinOutputLimit(string? value) => TruncateOutput(Decode(CapEncodedLength(value)));
+
+    private string? CapEncodedLength(string? value)
+    {
+        if (value is null || !options.IsEncoded)
+            return value;
+
+        int maxDecodedCharacters = options.MaxOutputSizeKb * 1024;
+
+        if (maxDecodedCharacters <= 0)
+            return value;
+
+        int maxEncodedCharacters = ((maxDecodedCharacters / 3) + 1) * 4;
+
+        return value.Length <= maxEncodedCharacters ? value : value[..(maxEncodedCharacters / 4 * 4)];
+    }
+
+    private string? TruncateOutput(string? value)
+    {
+        int maxCharacters = options.MaxOutputSizeKb * 1024;
+
+        if (value is null || maxCharacters <= 0 || value.Length <= maxCharacters)
+            return value;
+
+        return string.Concat(
+            value.AsSpan(0, maxCharacters),
+            string.Format(CultureInfo.InvariantCulture, TruncationNoticeFormat, options.MaxOutputSizeKb)
+        );
     }
 
     private string? Encode(string? value) =>
@@ -251,6 +286,12 @@ internal sealed class Judge0ExecutionEngineStrategy(HttpClient http, Judge0Optio
 
         [JsonPropertyName("memory_limit")]
         public int? MemoryLimit { get; init; }
+
+        [JsonPropertyName("wall_time_limit")]
+        public double? WallTimeLimit { get; init; }
+
+        [JsonPropertyName("max_file_size")]
+        public int? MaxFileSize { get; init; }
 
         [JsonPropertyName("callback_url")]
         public string? CallbackUrl { get; init; }
