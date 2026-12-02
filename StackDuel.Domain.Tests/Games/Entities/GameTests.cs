@@ -163,7 +163,10 @@ public class GameTests
 
         game.Forfeit(OpponentId);
 
-        Assert.Empty(game.PopDomainEvents());
+        var domainEvents = game.PopDomainEvents();
+
+        Assert.Empty(domainEvents.OfType<GameCompletedDomainEvent>());
+        Assert.Single(domainEvents.OfType<GameProgressUpdatedDomainEvent>());
     }
 
     [Fact]
@@ -476,6 +479,58 @@ public class GameTests
 
         var domainEvent = game.PopDomainEvents().OfType<GameLobbyUpdatedDomainEvent>().Single();
         Assert.Equal(game.Id, domainEvent.GameId);
+    }
+
+    [Fact]
+    public void CloseLobby_RaisesGameCompletedDomainEvent()
+    {
+        GameEntity game = CreatePendingLobby(HostId);
+        game.Join(OpponentId, maxPlayers: 10);
+        game.PopDomainEvents();
+
+        game.CloseLobby();
+
+        var domainEvent = game.PopDomainEvents().OfType<GameCompletedDomainEvent>().Single();
+        Assert.Equal(GameStatus.Cancelled, domainEvent.Status);
+    }
+
+    [Fact]
+    public void Leave_LastParticipant_RaisesGameCompletedDomainEvent()
+    {
+        GameEntity game = CreatePendingLobby(HostId);
+        game.PopDomainEvents();
+
+        game.Leave(HostId);
+
+        var domainEvent = game.PopDomainEvents().OfType<GameCompletedDomainEvent>().Single();
+        Assert.Equal(GameStatus.Cancelled, domainEvent.Status);
+    }
+
+    [Fact]
+    public void SkipCurrentRound_RaisesGameProgressUpdatedDomainEvent()
+    {
+        GameEntity game = CreateRunningDuel();
+        Guid problemId = Guid.NewGuid();
+        game.AppendRound(problemId);
+        game.StartRoundFor(HostId, problemId);
+        game.PopDomainEvents();
+
+        game.SkipCurrentRound(HostId);
+
+        Assert.Single(game.PopDomainEvents().OfType<GameProgressUpdatedDomainEvent>());
+    }
+
+    [Fact]
+    public void FinishProblemsFor_OneOfTwoParticipants_RaisesGameProgressUpdatedDomainEvent()
+    {
+        GameEntity game = CreateRunningDuel();
+
+        game.FinishProblemsFor(OpponentId);
+
+        var domainEvents = game.PopDomainEvents();
+
+        Assert.Empty(domainEvents.OfType<GameCompletedDomainEvent>());
+        Assert.Single(domainEvents.OfType<GameProgressUpdatedDomainEvent>());
     }
 
     [Fact]
