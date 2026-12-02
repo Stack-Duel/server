@@ -30,4 +30,6 @@ public sealed class Judge0Options
     public bool UseCallback { get; init; } = false;
     public string CallbackSecret { get; init; } = string.Empty;
     public string PublicBaseUrl { get; init; } = string.Empty;
+    public int WallTimeLimitInSeconds { get; init; } = 15;
+    public int MaxOutputSizeKb { get; init; } = 256;
 }
