@@ -48,6 +48,7 @@ internal sealed class GetProblemByIdHandler(
                 Title: problem.Title,
                 DifficultyTier: problem.Difficulty.Tier,
                 Question: problem.Question,
+                Constraints: ProblemConstraintDescriptions.For(problem.GenerationSpec),
                 AvailableLanguages: languages.Select(language => new ProblemSetupLanguageDto(
                     language.Id,
                     language.Name,

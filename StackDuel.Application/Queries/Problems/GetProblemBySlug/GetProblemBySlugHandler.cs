@@ -49,6 +49,7 @@ internal sealed class GetProblemBySlugHandler(
                 Title: published?.Title ?? problem.Title,
                 DifficultyTier: (published?.Difficulty ?? problem.Difficulty).Tier,
                 Question: published?.Question ?? problem.Question,
+                Constraints: ProblemConstraintDescriptions.For(problem.GenerationSpec),
                 AvailableLanguages: languages.Select(language => new ProblemSetupLanguageDto(
                     language.Id,
                     language.Name,
