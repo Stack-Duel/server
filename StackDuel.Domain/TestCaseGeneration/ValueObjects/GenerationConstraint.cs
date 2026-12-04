@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace StackDuel.Domain.TestCaseGeneration.ValueObjects;
@@ -30,6 +31,8 @@ public abstract record GenerationConstraint
     public abstract string Kind { get; }
 
     public abstract GenerationStage Stage { get; }
+
+    public abstract string? Describe(string parameterName);
 }
 
 public sealed record RangeConstraint(double? Min, double? Max) : GenerationConstraint
@@ -37,6 +40,20 @@ public sealed record RangeConstraint(double? Min, double? Max) : GenerationConst
     public override string Kind => GenerationConstraintKinds.Range;
 
     public override GenerationStage Stage => GenerationStage.Draw;
+
+    public override string? Describe(string parameterName) =>
+        (Min, Max) switch
+        {
+            ({ } min, { } max) => $"{FormatBound(min)} ≤ {parameterName} ≤ {FormatBound(max)}",
+            ({ } min, null) => $"{parameterName} ≥ {FormatBound(min)}",
+            (null, { } max) => $"{parameterName} ≤ {FormatBound(max)}",
+            _ => null,
+        };
+
+    private static string FormatBound(double value) =>
+        value == Math.Floor(value) && Math.Abs(value) < 1e15
+            ? ((long)value).ToString(CultureInfo.InvariantCulture)
+            : value.ToString("G", CultureInfo.InvariantCulture);
 }
 
 public sealed record LengthConstraint(int? Min, int? Max) : GenerationConstraint
@@ -44,6 +61,15 @@ public sealed record LengthConstraint(int? Min, int? Max) : GenerationConstraint
     public override string Kind => GenerationConstraintKinds.Length;
 
     public override GenerationStage Stage => GenerationStage.Draw;
+
+    public override string? Describe(string parameterName) =>
+        (Min, Max) switch
+        {
+            ({ } min, { } max) => $"{min} ≤ {parameterName}.length ≤ {max}",
+            ({ } min, null) => $"{parameterName}.length ≥ {min}",
+            (null, { } max) => $"{parameterName}.length ≤ {max}",
+            _ => null,
+        };
 }
 
 public sealed record CharsetConstraint(string? Chars) : GenerationConstraint
@@ -51,6 +77,9 @@ public sealed record CharsetConstraint(string? Chars) : GenerationConstraint
     public override string Kind => GenerationConstraintKinds.Charset;
 
     public override GenerationStage Stage => GenerationStage.Draw;
+
+    public override string? Describe(string parameterName) =>
+        string.IsNullOrEmpty(Chars) ? null : $"{parameterName} uses only {string.Join(", ", Chars.Distinct())}";
 }
 
 public sealed record DistinctConstraint : GenerationConstraint
@@ -58,6 +87,8 @@ public sealed record DistinctConstraint : GenerationConstraint
     public override string Kind => GenerationConstraintKinds.Distinct;
 
     public override GenerationStage Stage => GenerationStage.Shape;
+
+    public override string Describe(string parameterName) => $"{parameterName} contains no duplicates";
 }
 
 public sealed record SortedConstraint(SortDirection Direction = SortDirection.Ascending) : GenerationConstraint
@@ -65,4 +96,9 @@ public sealed record SortedConstraint(SortDirection Direction = SortDirection.As
     public override string Kind => GenerationConstraintKinds.Sorted;
 
     public override GenerationStage Stage => GenerationStage.Shape;
+
+    public override string Describe(string parameterName) =>
+        Direction == SortDirection.Descending
+            ? $"{parameterName} is sorted descending"
+            : $"{parameterName} is sorted ascending";
 }
