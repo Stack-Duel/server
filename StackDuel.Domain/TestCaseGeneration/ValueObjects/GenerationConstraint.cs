@@ -24,18 +24,11 @@ public enum SortDirection
     Descending = 2,
 }
 
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "$kind")]
-[JsonDerivedType(typeof(RangeConstraint), GenerationConstraintKinds.Range)]
-[JsonDerivedType(typeof(LengthConstraint), GenerationConstraintKinds.Length)]
-[JsonDerivedType(typeof(CharsetConstraint), GenerationConstraintKinds.Charset)]
-[JsonDerivedType(typeof(DistinctConstraint), GenerationConstraintKinds.Distinct)]
-[JsonDerivedType(typeof(SortedConstraint), GenerationConstraintKinds.Sorted)]
+[JsonConverter(typeof(GenerationConstraintJsonConverter))]
 public abstract record GenerationConstraint
 {
-    [JsonIgnore]
     public abstract string Kind { get; }
 
-    [JsonIgnore]
     public abstract GenerationStage Stage { get; }
 }
 

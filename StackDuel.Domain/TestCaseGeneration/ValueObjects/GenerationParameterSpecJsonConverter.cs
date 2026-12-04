@@ -14,9 +14,13 @@ public sealed class GenerationParameterSpecJsonConverter : JsonConverter<Generat
         using JsonDocument document = JsonDocument.ParseValue(ref reader);
         JsonElement root = document.RootElement;
 
-        string name = ReadString(root, "Name") ?? throw new JsonException("Generation parameter is missing a name.");
+        string name =
+            GenerationJson.ReadString(root, "Name")
+            ?? throw new JsonException("Generation parameter is missing a name.");
+
         string valueType =
-            ReadString(root, "ValueType") ?? throw new JsonException("Generation parameter is missing a value type.");
+            GenerationJson.ReadString(root, "ValueType")
+            ?? throw new JsonException("Generation parameter is missing a value type.");
 
         if (TryReadConstraints(root, options, out IReadOnlyList<GenerationConstraint> constraints))
             return new GenerationParameterSpec(name, valueType, constraints);
@@ -24,11 +28,11 @@ public sealed class GenerationParameterSpecJsonConverter : JsonConverter<Generat
         return new GenerationParameterSpec(
             name,
             valueType,
-            ReadDouble(root, "Min"),
-            ReadDouble(root, "Max"),
-            ReadInt(root, "LengthMin"),
-            ReadInt(root, "LengthMax"),
-            ReadString(root, "Charset")
+            GenerationJson.ReadDouble(root, "Min"),
+            GenerationJson.ReadDouble(root, "Max"),
+            GenerationJson.ReadInt(root, "LengthMin"),
+            GenerationJson.ReadInt(root, "LengthMax"),
+            GenerationJson.ReadString(root, "Charset")
         );
     }
 
@@ -50,31 +54,14 @@ public sealed class GenerationParameterSpecJsonConverter : JsonConverter<Generat
     {
         constraints = [];
 
-        if (!TryGet(root, "Constraints", out JsonElement element) || element.ValueKind != JsonValueKind.Array)
+        if (
+            !GenerationJson.TryGet(root, "Constraints", out JsonElement element)
+            || element.ValueKind != JsonValueKind.Array
+        )
             return false;
 
-        constraints =
-            JsonSerializer.Deserialize<List<GenerationConstraint>>(element.GetRawText(), options) ?? [];
+        constraints = JsonSerializer.Deserialize<List<GenerationConstraint>>(element.GetRawText(), options) ?? [];
 
         return true;
     }
-
-    private static bool TryGet(JsonElement root, string propertyName, out JsonElement element) =>
-        root.TryGetProperty(propertyName, out element)
-        || root.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(propertyName), out element);
-
-    private static string? ReadString(JsonElement root, string propertyName) =>
-        TryGet(root, propertyName, out JsonElement element) && element.ValueKind == JsonValueKind.String
-            ? element.GetString()
-            : null;
-
-    private static double? ReadDouble(JsonElement root, string propertyName) =>
-        TryGet(root, propertyName, out JsonElement element) && element.ValueKind == JsonValueKind.Number
-            ? element.GetDouble()
-            : null;
-
-    private static int? ReadInt(JsonElement root, string propertyName) =>
-        TryGet(root, propertyName, out JsonElement element) && element.ValueKind == JsonValueKind.Number
-            ? element.GetInt32()
-            : null;
 }

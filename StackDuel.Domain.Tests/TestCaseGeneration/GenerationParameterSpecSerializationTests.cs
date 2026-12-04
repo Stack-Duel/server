@@ -76,4 +76,59 @@ public class GenerationParameterSpecSerializationTests
 
         Assert.Empty(parameter.Constraints);
     }
+
+    [Fact]
+    public void Serialize_WritesAnExplicitKindDiscriminatorPerConstraint()
+    {
+        GenerationParameterSpec parameter = new(
+            "numbers",
+            GenerationValueTypes.IntegerArray,
+            [new RangeConstraint(0, 9), new DistinctConstraint()]
+        );
+
+        string json = JsonSerializer.Serialize(parameter);
+
+        Assert.Contains("\"Kind\":\"range\"", json);
+        Assert.Contains("\"Kind\":\"distinct\"", json);
+        Assert.DoesNotContain("$kind", json);
+        Assert.DoesNotContain("Stage", json);
+    }
+
+    [Fact]
+    public void Deserialize_SortedDirection_RoundTripsAsAReadableString()
+    {
+        GenerationParameterSpec parameter = new(
+            "numbers",
+            GenerationValueTypes.IntegerArray,
+            [new SortedConstraint(SortDirection.Descending)]
+        );
+
+        string json = JsonSerializer.Serialize(parameter);
+
+        Assert.Contains("\"Direction\":\"descending\"", json);
+
+        GenerationParameterSpec? restored = JsonSerializer.Deserialize<GenerationParameterSpec>(json);
+
+        Assert.Equal(SortDirection.Descending, restored?.Constraint<SortedConstraint>()?.Direction);
+    }
+
+    [Fact]
+    public void Deserialize_UnknownConstraintKind_Throws()
+    {
+        const string json = """
+            {"Name":"numbers","ValueType":"integer_array","Constraints":[{"Kind":"palindromic"}]}
+            """;
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GenerationParameterSpec>(json));
+    }
+
+    [Fact]
+    public void Deserialize_ConstraintWithoutAKind_Throws()
+    {
+        const string json = """
+            {"Name":"numbers","ValueType":"integer_array","Constraints":[{"Min":1,"Max":5}]}
+            """;
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GenerationParameterSpec>(json));
+    }
 }
