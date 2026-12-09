@@ -156,6 +156,84 @@ public class SkiaSharpAvatarImageSanitizerTests
         Assert.Equal(ResultStatus.Invalid, _sanitizer.Sanitize([]).Status);
     }
 
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void Sanitize_OrientationThatRotatesAQuarterTurn_SwapsTheAxes(int orientation)
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(JpegWithOrientation(orientation, 800, 600));
+
+        SKImageInfo info = Decode(result.Value.Content);
+
+        Assert.True(info.Height > info.Width, $"expected portrait output, got {info.Width}x{info.Height}");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Sanitize_OrientationThatKeepsTheAxes_StaysLandscape(int orientation)
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(JpegWithOrientation(orientation, 800, 600));
+
+        SKImageInfo info = Decode(result.Value.Content);
+
+        Assert.True(info.Width > info.Height, $"expected landscape output, got {info.Width}x{info.Height}");
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void Sanitize_TransposedOrientation_SwapsTheAxes(int orientation)
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(JpegWithOrientation(orientation, 800, 600));
+
+        SKImageInfo info = Decode(result.Value.Content);
+
+        Assert.True(info.Height > info.Width, $"expected portrait output, got {info.Width}x{info.Height}");
+    }
+
+    [Fact]
+    public void Sanitize_OrientationTag_IsNotCarriedIntoTheOutput()
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(JpegWithOrientation(6, 400, 300));
+
+        using var data = SKData.CreateCopy(result.Value.Content);
+        using SKCodec codec = SKCodec.Create(data);
+
+        Assert.True(codec.EncodedOrigin is SKEncodedOrigin.Default or SKEncodedOrigin.TopLeft);
+    }
+
+    private static byte[] JpegWithOrientation(int orientation, int width, int height)
+    {
+        byte[] jpeg = Encoded(width, height, SKEncodedImageFormat.Jpeg);
+
+        var tiff = new List<byte>();
+        tiff.AddRange("MM"u8);
+        tiff.AddRange([0x00, 0x2A]);
+        tiff.AddRange(BigEndian(8));
+        tiff.AddRange([0x00, 0x01]);
+        tiff.AddRange([0x01, 0x12]);
+        tiff.AddRange([0x00, 0x03]);
+        tiff.AddRange(BigEndian(1));
+        tiff.AddRange([0x00, (byte)orientation, 0x00, 0x00]);
+        tiff.AddRange(BigEndian(0));
+
+        var payload = new List<byte>();
+        payload.AddRange("Exif"u8);
+        payload.AddRange([0x00, 0x00]);
+        payload.AddRange(tiff);
+
+        int segmentLength = payload.Count + 2;
+
+        var segment = new List<byte> { 0xFF, 0xE1, (byte)(segmentLength >> 8), (byte)(segmentLength & 0xFF) };
+        segment.AddRange(payload);
+
+        return [.. jpeg[..2], .. segment, .. jpeg[2..]];
+    }
+
     private static SKImageInfo Decode(byte[] content)
     {
         using var data = SKData.CreateCopy(content);
