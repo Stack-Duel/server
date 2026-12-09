@@ -8,6 +8,7 @@ using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.User;
 using StackDuel.Api.Responses.User;
 using StackDuel.Application;
+using StackDuel.Application.Images;
 using StackDuel.Application.Pagination;
 using StackDuel.Application.Services.Users;
 using StackDuel.Application.Users.Dtos;
@@ -108,21 +109,36 @@ public sealed class UserController(IUserService userService, UserContext userCon
     [HttpPost("avatar")]
     [RequireUser]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(5_000_000)]
+    [RequestSizeLimit(AvatarImageLimits.MaxRequestBytes)]
     [EnableRateLimiting(WellKnownPolicies.AvatarUpload)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<string>> UploadAvatar(IFormFile file, CancellationToken cancellationToken)
+    public async Task<ActionResult<string>> UploadAvatar(IFormFile? file, CancellationToken cancellationToken)
     {
         if (userContext.User is null)
             return this.ToActionResult(Result<string>.Unauthorized());
+
+        if (file is null || file.Length == 0)
+            return this.ToActionResult(
+                Result<string>.Invalid(new ValidationError(nameof(file), "A file is required."))
+            );
+
+        if (file.Length > AvatarImageLimits.MaxContentBytes)
+            return this.ToActionResult(
+                Result<string>.Invalid(
+                    new ValidationError(
+                        nameof(file),
+                        $"Image must be {AvatarImageLimits.MaxContentBytes / (1024 * 1024)} MB or smaller."
+                    )
+                )
+            );
 
         await using var stream = new MemoryStream();
         await file.CopyToAsync(stream, cancellationToken);
 
         return this.ToActionResult(
-            await userService.UploadAvatarAsync(userContext.User.Id, stream.ToArray(), cancellationToken)
+            await userService.UploadAvatarAsync(userContext.User.Id, stream.ToArray(), file.FileName, cancellationToken)
         );
     }
 

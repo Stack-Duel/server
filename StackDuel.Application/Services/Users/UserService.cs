@@ -57,7 +57,12 @@ public interface IUserService
 
     Task<Result> UpdateProfilePrivacyAsync(Guid userId, bool isPrivate, CancellationToken cancellationToken);
 
-    Task<Result<string>> UploadAvatarAsync(Guid userId, byte[] content, CancellationToken cancellationToken);
+    Task<Result<string>> UploadAvatarAsync(
+        Guid userId,
+        byte[] content,
+        string? fileName,
+        CancellationToken cancellationToken
+    );
 
     Task<Result> SelectAvatarAsync(Guid userId, Guid avatarId, CancellationToken cancellationToken);
 
@@ -177,10 +182,11 @@ internal sealed class UserService(IMediator mediator, IMemoryCache cache) : IUse
     public async Task<Result<string>> UploadAvatarAsync(
         Guid userId,
         byte[] content,
+        string? fileName,
         CancellationToken cancellationToken
     )
     {
-        var result = await mediator.Send(new UploadUserAvatarCommand(userId, content), cancellationToken);
+        var result = await mediator.Send(new UploadUserAvatarCommand(userId, content, fileName), cancellationToken);
         return result;
     }
 

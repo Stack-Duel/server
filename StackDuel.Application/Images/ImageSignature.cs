@@ -4,16 +4,41 @@ public static class ImageSignature
 {
     public static readonly IReadOnlyList<ImageFormat> SupportedFormats =
     [
-        new("image/png", ".png", IsPng),
-        new("image/jpeg", ".jpg", IsJpeg),
-        new("image/webp", ".webp", IsWebp),
+        new("image/png", [".png"], IsPng),
+        new("image/jpeg", [".jpg", ".jpeg"], IsJpeg),
+        new("image/webp", [".webp"], IsWebp),
     ];
+
+    public static readonly IReadOnlyList<string> PermittedExtensions =
+        [.. SupportedFormats.SelectMany(format => format.Extensions)];
 
     public static ImageFormat? Detect(byte[] content) =>
         SupportedFormats.FirstOrDefault(format => format.Matches(content));
 
     public static string ExtensionFor(string contentType) =>
-        SupportedFormats.First(format => format.ContentType == contentType).FileExtension;
+        SupportedFormats.First(format => format.ContentType == contentType).CanonicalExtension;
+
+    public static string? NormalizeExtension(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return null;
+
+        string extension = Path.GetExtension(Path.GetFileName(fileName)).ToLowerInvariant();
+
+        return extension.Length == 0 ? null : extension;
+    }
+
+    public static bool IsPermittedExtension(string? fileName) =>
+        NormalizeExtension(fileName) is string extension
+        && PermittedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
+
+    public static bool ExtensionMatchesContent(string? fileName, byte[] content)
+    {
+        if (NormalizeExtension(fileName) is not string extension)
+            return false;
+
+        return Detect(content) is ImageFormat format && format.HasExtension(extension);
+    }
 
     private static bool IsPng(byte[] content) =>
         content.Length >= 8
