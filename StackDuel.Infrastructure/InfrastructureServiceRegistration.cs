@@ -55,6 +55,7 @@ using StackDuel.Infrastructure.ExecutionEngine;
 using StackDuel.Infrastructure.ExecutionEngine.CodeTemplates;
 using StackDuel.Infrastructure.ExecutionEngine.Judge0;
 using StackDuel.Infrastructure.ExecutionEngine.StepHandlers;
+using StackDuel.Infrastructure.Images;
 using StackDuel.Infrastructure.Jobs.DailyChallenges;
 using StackDuel.Infrastructure.Jobs.Games;
 using StackDuel.Infrastructure.Jobs.ProblemValidation;
@@ -318,6 +319,7 @@ public static class InfrastructureServiceRegistration
 
         services.AddSingleton(new BlobServiceClient(opts.ConnectionString));
         services.AddScoped<IAvatarBlobStorage, AzureAvatarBlobStorage>();
+        services.AddScoped<IAvatarImageSanitizer, ImageSharpAvatarImageSanitizer>();
 
         return services;
     }

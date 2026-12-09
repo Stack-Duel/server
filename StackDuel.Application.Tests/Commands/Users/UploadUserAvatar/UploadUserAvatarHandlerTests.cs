@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Moq;
 using StackDuel.Application.Events;
+using StackDuel.Application.Images;
 using StackDuel.Application.Services.Users;
 using StackDuel.Domain.Users;
 using StackDuel.Domain.Users.Entities;
@@ -21,6 +22,7 @@ public class UploadUserAvatarHandlerTests
     private Mock<IUserWriteRepository> _userRepository = null!;
     private Mock<IUserAvatarWriteRepository> _userAvatarRepository = null!;
     private Mock<IAvatarBlobStorage> _avatarBlobStorage = null!;
+    private Mock<IAvatarImageSanitizer> _avatarImageSanitizer = null!;
     private Mock<IDomainEventDispatcher> _domainEventDispatcher = null!;
     private UploadUserAvatarHandler _handler = null!;
 
@@ -29,17 +31,27 @@ public class UploadUserAvatarHandlerTests
         _userRepository = new Mock<IUserWriteRepository>();
         _userAvatarRepository = new Mock<IUserAvatarWriteRepository>();
         _avatarBlobStorage = new Mock<IAvatarBlobStorage>();
+        _avatarImageSanitizer = new Mock<IAvatarImageSanitizer>();
         _domainEventDispatcher = new Mock<IDomainEventDispatcher>();
 
         _userAvatarRepository
             .Setup(x => x.GetAllByUserIdNewestFirstAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<UserAvatar>)[]);
 
+        _avatarImageSanitizer
+            .Setup(x => x.Sanitize(It.IsAny<byte[]>()))
+            .Returns((byte[] content) =>
+                Result<SanitizedAvatarImage>.Success(
+                    new SanitizedAvatarImage(content, ImageSignature.Detect(content)!.ContentType)
+                )
+            );
+
         _handler = new UploadUserAvatarHandler(
             new UploadUserAvatarValidator(),
             _userRepository.Object,
             _userAvatarRepository.Object,
             _avatarBlobStorage.Object,
+            _avatarImageSanitizer.Object,
             _domainEventDispatcher.Object
         );
     }
@@ -51,7 +63,7 @@ public class UploadUserAvatarHandlerTests
             .Setup(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((User?)null);
 
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), ValidPngBytes);
+        var command = new UploadUserAvatarCommand(Guid.NewGuid(), ValidPngBytes, "selfie.png");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.Equal(ResultStatus.NotFound, result.Status);
@@ -68,7 +80,7 @@ public class UploadUserAvatarHandlerTests
             )
             .ReturnsAsync("https://storage.example.com/avatars/abc.png");
 
-        var command = new UploadUserAvatarCommand(user.Id, ValidPngBytes);
+        var command = new UploadUserAvatarCommand(user.Id, ValidPngBytes, "selfie.png");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -98,7 +110,7 @@ public class UploadUserAvatarHandlerTests
             )
             .ReturnsAsync("https://storage.example.com/avatars/abc.jpg");
 
-        var command = new UploadUserAvatarCommand(user.Id, ValidJpegBytes);
+        var command = new UploadUserAvatarCommand(user.Id, ValidJpegBytes, "selfie.jpg");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -141,7 +153,7 @@ public class UploadUserAvatarHandlerTests
             .Setup(x => x.GetAllByUserIdNewestFirstAsync(user.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<UserAvatar>)[newest, second, third, oldest]);
 
-        var command = new UploadUserAvatarCommand(user.Id, ValidPngBytes);
+        var command = new UploadUserAvatarCommand(user.Id, ValidPngBytes, "selfie.png");
         await _handler.Handle(command, CancellationToken.None);
 
         _avatarBlobStorage.Verify(x => x.DeleteAsync(oldest.ImageUrl.Value, It.IsAny<CancellationToken>()), Times.Once);
@@ -154,7 +166,7 @@ public class UploadUserAvatarHandlerTests
     [Fact]
     public async Task Handle_UnrecognizedFileSignature_ReturnsInvalidAndDoesNotUpload()
     {
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), GifBytes);
+        var command = new UploadUserAvatarCommand(Guid.NewGuid(), GifBytes, "selfie.gif");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
@@ -175,7 +187,7 @@ public class UploadUserAvatarHandlerTests
     public async Task Handle_SpoofedSignature_ReturnsInvalidAndDoesNotUpload()
     {
         byte[] htmlDisguisedAsBytes = "<script>alert(1)</script>"u8.ToArray();
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), htmlDisguisedAsBytes);
+        var command = new UploadUserAvatarCommand(Guid.NewGuid(), htmlDisguisedAsBytes, "selfie.png");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
@@ -198,7 +210,7 @@ public class UploadUserAvatarHandlerTests
         byte[] content = new byte[UploadUserAvatarValidator.MaxContentBytes + 1];
         ValidPngBytes.CopyTo(content, 0);
 
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), content);
+        var command = new UploadUserAvatarCommand(Guid.NewGuid(), content, "selfie.png");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
