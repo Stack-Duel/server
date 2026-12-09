@@ -6,7 +6,11 @@ public static class AvatarImageLimits
 
     public const int MaxRequestBytes = MaxContentBytes + (8 * 1024);
 
-    public const int MaxSourcePixels = 30_000_000;
+    public const int BytesPerDecodedPixel = 4;
+
+    public const int MaxDecodedBytes = 48 * 1024 * 1024;
+
+    public const int MaxSourcePixels = MaxDecodedBytes / BytesPerDecodedPixel;
 
     public const int MaxStoredDimension = 512;
 

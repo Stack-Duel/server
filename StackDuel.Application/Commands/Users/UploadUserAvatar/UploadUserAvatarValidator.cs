@@ -13,7 +13,8 @@ internal sealed class UploadUserAvatarValidator : AbstractValidator<UploadUserAv
 
         RuleFor(x => x.FileName)
             .Must(ImageSignature.IsPermittedExtension)
-            .WithMessage($"File name must end in {string.Join(", ", ImageSignature.PermittedExtensions)}.");
+            .WithMessage($"File name must end in {string.Join(", ", ImageSignature.PermittedExtensions)}.")
+            .When(CarriesAFileName);
 
         RuleFor(x => x.Content)
             .NotEmpty()
@@ -29,7 +30,12 @@ internal sealed class UploadUserAvatarValidator : AbstractValidator<UploadUserAv
             .WithName(nameof(UploadUserAvatarCommand.Content))
             .WithMessage("File name extension does not match the actual image contents.")
             .When(command =>
-                ImageSignature.IsPermittedExtension(command.FileName) && ImageSignature.Detect(command.Content) is not null
+                CarriesAFileName(command)
+                && ImageSignature.IsPermittedExtension(command.FileName)
+                && ImageSignature.Detect(command.Content) is not null
             );
     }
+
+    private static bool CarriesAFileName(UploadUserAvatarCommand command) =>
+        ImageSignature.NormalizeExtension(command.FileName) is not null;
 }

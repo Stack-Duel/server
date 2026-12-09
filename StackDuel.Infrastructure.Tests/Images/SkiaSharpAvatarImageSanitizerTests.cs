@@ -206,9 +206,116 @@ public class SkiaSharpAvatarImageSanitizerTests
         Assert.True(codec.EncodedOrigin is SKEncodedOrigin.Default or SKEncodedOrigin.TopLeft);
     }
 
-    private static byte[] JpegWithOrientation(int orientation, int width, int height)
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void Sanitize_EveryOrientation_DrawsTheSourcePixelsSomewhere(int orientation)
     {
-        byte[] jpeg = Encoded(width, height, SKEncodedImageFormat.Jpeg);
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(JpegWithMarkerAndOrientation(orientation, 400, 300));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(
+            ContainsMarker(result.Value.Content),
+            $"orientation {orientation} produced an image with none of the source pixels"
+        );
+    }
+
+    [Fact]
+    public void Sanitize_TransposeOrientation_MovesTheMarkerToTheOppositeCorner()
+    {
+        byte[] transposed = JpegWithMarkerAndOrientation(5, 400, 300);
+
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(transposed);
+
+        Assert.Equal(MarkerCorner.BottomLeft, CornerOfMarker(result.Value.Content));
+    }
+
+    [Fact]
+    public void Sanitize_UprightOrientation_LeavesTheMarkerWhereItWas()
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(JpegWithMarkerAndOrientation(1, 400, 300));
+
+        Assert.Equal(MarkerCorner.TopRight, CornerOfMarker(result.Value.Content));
+    }
+
+    private enum MarkerCorner
+    {
+        None,
+        TopLeft,
+        TopRight,
+        BottomLeft,
+        BottomRight,
+    }
+
+    private static bool IsMarker(SKColor color) => color.Red > 150 && color.Green < 110 && color.Blue < 130;
+
+    private static bool ContainsMarker(byte[] content)
+    {
+        using SKBitmap bitmap = SKBitmap.Decode(content);
+
+        for (int y = 0; y < bitmap.Height; y++)
+        {
+            for (int x = 0; x < bitmap.Width; x++)
+            {
+                if (IsMarker(bitmap.GetPixel(x, y)))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static MarkerCorner CornerOfMarker(byte[] content)
+    {
+        using SKBitmap bitmap = SKBitmap.Decode(content);
+
+        int inset = 6;
+        int right = bitmap.Width - 1 - inset;
+        int bottom = bitmap.Height - 1 - inset;
+
+        if (IsMarker(bitmap.GetPixel(inset, inset)))
+            return MarkerCorner.TopLeft;
+
+        if (IsMarker(bitmap.GetPixel(right, inset)))
+            return MarkerCorner.TopRight;
+
+        if (IsMarker(bitmap.GetPixel(inset, bottom)))
+            return MarkerCorner.BottomLeft;
+
+        if (IsMarker(bitmap.GetPixel(right, bottom)))
+            return MarkerCorner.BottomRight;
+
+        return MarkerCorner.None;
+    }
+
+    private static byte[] JpegWithMarkerAndOrientation(int orientation, int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.White);
+
+        using var brush = new SKPaint { Color = SKColors.Crimson };
+        canvas.DrawRect(new SKRect(width * 0.7f, 0, width, height * 0.3f), brush);
+        canvas.Flush();
+
+        using SKImage image = SKImage.FromBitmap(bitmap);
+        using SKData encoded = image.Encode(SKEncodedImageFormat.Jpeg, 95);
+
+        return WithOrientationSegment(encoded.ToArray(), orientation);
+    }
+
+    private static byte[] JpegWithOrientation(int orientation, int width, int height) =>
+        WithOrientationSegment(Encoded(width, height, SKEncodedImageFormat.Jpeg), orientation);
+
+    private static byte[] WithOrientationSegment(byte[] jpeg, int orientation)
+    {
 
         var tiff = new List<byte>();
         tiff.AddRange("MM"u8);
@@ -232,6 +339,52 @@ public class SkiaSharpAvatarImageSanitizerTests
         segment.AddRange(payload);
 
         return [.. jpeg[..2], .. segment, .. jpeg[2..]];
+    }
+
+
+    [Fact]
+    public void Sanitize_DecodeBudgetIsBoundedByBytesNotJustPixels()
+    {
+        Assert.Equal(
+            AvatarImageLimits.MaxDecodedBytes,
+            AvatarImageLimits.MaxSourcePixels * AvatarImageLimits.BytesPerDecodedPixel
+        );
+    }
+
+    [Fact]
+    public void Sanitize_PngJustOverThePixelBudget_IsRejected()
+    {
+        int edge = (int)Math.Sqrt(AvatarImageLimits.MaxSourcePixels) + 64;
+
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(PngHeaderClaiming(edge, edge));
+
+        Assert.Equal(ResultStatus.Invalid, result.Status);
+    }
+
+    [Theory]
+    [InlineData(1030)]
+    [InlineData(900)]
+    [InlineData(1500)]
+    [InlineData(3000)]
+    public void Sanitize_JpegWithAwkwardDimensions_FillsTheStoredDimension(int edge)
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(Encoded(edge, edge, SKEncodedImageFormat.Jpeg));
+
+        SKImageInfo info = Decode(result.Value.Content);
+
+        Assert.Equal(AvatarImageLimits.MaxStoredDimension, Math.Max(info.Width, info.Height));
+    }
+
+    [Theory]
+    [InlineData(1030)]
+    [InlineData(1500)]
+    public void Sanitize_PngWithAwkwardDimensions_FillsTheStoredDimension(int edge)
+    {
+        Result<SanitizedAvatarImage> result = _sanitizer.Sanitize(Png(edge, edge));
+
+        SKImageInfo info = Decode(result.Value.Content);
+
+        Assert.Equal(AvatarImageLimits.MaxStoredDimension, Math.Max(info.Width, info.Height));
     }
 
     private static SKImageInfo Decode(byte[] content)

@@ -97,10 +97,20 @@ internal sealed class SkiaSharpAvatarImageSanitizer : IAvatarImageSanitizer
         if (longestEdge <= AvatarImageLimits.MaxStoredDimension)
             return new SKSizeI(codec.Info.Width, codec.Info.Height);
 
-        float scale = (float)AvatarImageLimits.MaxStoredDimension / longestEdge;
-        SKSizeI supported = codec.GetScaledDimensions(scale);
+        return SmallestSupportedSizeThatStillCoversTheStoredDimension(codec);
+    }
 
-        return new SKSizeI(Math.Max(1, supported.Width), Math.Max(1, supported.Height));
+    private static SKSizeI SmallestSupportedSizeThatStillCoversTheStoredDimension(SKCodec codec)
+    {
+        for (int eighths = 1; eighths <= 8; eighths++)
+        {
+            SKSizeI candidate = codec.GetScaledDimensions(eighths / 8f);
+
+            if (Math.Max(candidate.Width, candidate.Height) >= AvatarImageLimits.MaxStoredDimension)
+                return new SKSizeI(Math.Max(1, candidate.Width), Math.Max(1, candidate.Height));
+        }
+
+        return new SKSizeI(codec.Info.Width, codec.Info.Height);
     }
 
     private static SKBitmap ApplyEncodedOrigin(SKBitmap source, SKEncodedOrigin origin)
@@ -133,7 +143,7 @@ internal sealed class SkiaSharpAvatarImageSanitizer : IAvatarImageSanitizer
             SKEncodedOrigin.TopRight => SKMatrix.CreateScale(-1, 1).PostConcat(SKMatrix.CreateTranslation(width, 0)),
             SKEncodedOrigin.BottomRight => SKMatrix.CreateRotationDegrees(180, width / 2f, height / 2f),
             SKEncodedOrigin.BottomLeft => SKMatrix.CreateScale(1, -1).PostConcat(SKMatrix.CreateTranslation(0, height)),
-            SKEncodedOrigin.LeftTop => SKMatrix.CreateRotationDegrees(90).PostConcat(SKMatrix.CreateScale(1, -1)),
+            SKEncodedOrigin.LeftTop => SKMatrix.CreateRotationDegrees(90).PostConcat(SKMatrix.CreateScale(-1, 1)),
             SKEncodedOrigin.RightTop => SKMatrix.CreateRotationDegrees(90).PostConcat(SKMatrix.CreateTranslation(height, 0)),
             SKEncodedOrigin.RightBottom => SKMatrix
                 .CreateRotationDegrees(270)

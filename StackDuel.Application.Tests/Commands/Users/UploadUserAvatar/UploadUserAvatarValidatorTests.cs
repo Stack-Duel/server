@@ -50,16 +50,6 @@ public class UploadUserAvatarValidatorTests
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(UploadUserAvatarCommand.FileName));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("noextension")]
-    [InlineData(null)]
-    public void Validate_MissingExtension_Fails(string? fileName)
-    {
-        Assert.False(Validate(PngBytes, fileName).IsValid);
-    }
-
     [Fact]
     public void Validate_PngExtensionOnJpegContent_Fails()
     {
@@ -102,6 +92,33 @@ public class UploadUserAvatarValidatorTests
         var command = new UploadUserAvatarCommand(Guid.Empty, PngBytes, "avatar.png");
 
         Assert.False(_validator.Validate(command).IsValid);
+    }
+
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("blob")]
+    [InlineData("noextension")]
+    [InlineData(null)]
+    public void Validate_NoFileNameAtAll_StillPassesOnValidBytes(string? fileName)
+    {
+        Assert.True(Validate(PngBytes, fileName).IsValid);
+    }
+
+    [Fact]
+    public void Validate_NoFileNameAndInvalidBytes_StillFails()
+    {
+        Assert.False(Validate("<svg />"u8.ToArray(), null).IsValid);
+    }
+
+    [Fact]
+    public void Validate_NoFileNameAndOversizedBytes_StillFails()
+    {
+        byte[] oversized = new byte[AvatarImageLimits.MaxContentBytes + 1];
+        PngBytes.CopyTo(oversized, 0);
+
+        Assert.False(Validate(oversized, "blob").IsValid);
     }
 
     private ValidationResult Validate(byte[] content, string? fileName) =>
