@@ -19,6 +19,22 @@ public class UploadUserAvatarHandlerTests
     private static readonly byte[] ValidJpegBytes = [0xFF, 0xD8, 0xFF, 0, 0, 0];
     private static readonly byte[] GifBytes = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0, 0, 0];
 
+    private static readonly byte[] SanitizedPngBytes =
+    [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0xDE,
+        0xAD,
+        0xBE,
+        0xEF,
+    ];
+
     private Mock<IUserWriteRepository> _userRepository = null!;
     private Mock<IUserAvatarWriteRepository> _userAvatarRepository = null!;
     private Mock<IAvatarBlobStorage> _avatarBlobStorage = null!;
@@ -42,7 +58,7 @@ public class UploadUserAvatarHandlerTests
             .Setup(x => x.Sanitize(It.IsAny<byte[]>()))
             .Returns((byte[] content) =>
                 Result<SanitizedAvatarImage>.Success(
-                    new SanitizedAvatarImage(content, ImageSignature.Detect(content)!.ContentType)
+                    new SanitizedAvatarImage(SanitizedPngBytes, ImageSignature.Detect(content)!.ContentType)
                 )
             );
 
@@ -82,6 +98,18 @@ public class UploadUserAvatarHandlerTests
 
         var command = new UploadUserAvatarCommand(user.Id, ValidPngBytes, "selfie.png");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
+
+        _avatarBlobStorage.Verify(
+            x =>
+                x.UploadAsync(
+                    user.Id,
+                    It.IsAny<Guid>(),
+                    SanitizedPngBytes,
+                    "image/png",
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal("https://storage.example.com/avatars/abc.png", result.Value);

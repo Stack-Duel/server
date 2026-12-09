@@ -319,7 +319,7 @@ public static class InfrastructureServiceRegistration
 
         services.AddSingleton(new BlobServiceClient(opts.ConnectionString));
         services.AddScoped<IAvatarBlobStorage, AzureAvatarBlobStorage>();
-        services.AddScoped<IAvatarImageSanitizer, ImageSharpAvatarImageSanitizer>();
+        services.AddScoped<IAvatarImageSanitizer, SkiaSharpAvatarImageSanitizer>();
 
         return services;
     }
