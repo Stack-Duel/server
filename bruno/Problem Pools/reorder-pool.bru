@@ -1,0 +1,27 @@
+meta {
+  name: Reorder Pool
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problempool/:poolKey/problems/reorder
+  body: json
+  auth: inherit
+}
+
+params:path {
+  poolKey: {{poolKey}}
+}
+
+body:json {
+  {
+    "problemIds": [
+      "{{problemId}}"
+    ]
+  }
+}
+
+docs {
+  Replaces the pool's order with the given sequence. Send every member id, in the order you want.
+}

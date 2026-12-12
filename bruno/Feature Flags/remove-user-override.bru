@@ -1,0 +1,20 @@
+meta {
+  name: Remove User Override
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin/:id/user-overrides/:userId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{featureFlagId}}
+  userId: {{userId}}
+}
+
+docs {
+  Drops a user override, putting that user back on the default and rollout.
+}

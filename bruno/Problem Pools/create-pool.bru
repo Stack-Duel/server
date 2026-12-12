@@ -1,0 +1,23 @@
+meta {
+  name: Create Pool
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problempool
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "key": "daily-warmup",
+    "name": "Daily Warmup",
+    "description": "Short problems for the daily challenge."
+  }
+}
+
+docs {
+  Creates an empty pool and returns its id. The `key` is the stable handle used in every other pool request.
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Get Pool Member Ids
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problempool/:poolKey/problems/ids
+  body: none
+  auth: inherit
+}
+
+params:path {
+  poolKey: {{poolKey}}
+}
+
+docs {
+  Just the problem ids in a pool. Handy for diffing a pool against a selection.
+}

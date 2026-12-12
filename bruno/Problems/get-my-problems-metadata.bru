@@ -1,0 +1,15 @@
+meta {
+  name: Get My Problems Metadata
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/mine/metadata
+  body: none
+  auth: inherit
+}
+
+docs {
+  Counts and filter options for the studio problem list. Needs the `studio:problems:read` permission.
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Submit Studio Problem for Validation
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/submit-for-validation
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+docs {
+  Queues a studio problem for validation through the execution engine.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Get My Flags
+  type: http
+  seq: 1
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  The resolved flag map for the signed-in caller, after defaults, rollout, and overrides. This is what gates `[RequireFeature]` endpoints like the campaign and leaderboard ones.
+}

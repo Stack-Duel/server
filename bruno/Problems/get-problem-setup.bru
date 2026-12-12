@@ -1,0 +1,19 @@
+meta {
+  name: Get Problem Setup
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/:slug/setup
+  body: none
+  auth: inherit
+}
+
+params:path {
+  slug: {{problemSlug}}
+}
+
+docs {
+  Just the editor setup for a problem: starter code, function signature, and limits per language.
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Remove Studio Problem Setup
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/setups/:languageVersionId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+  languageVersionId: {{languageVersionId}}
+}
+
+docs {
+  Removes a language setup from a studio problem.
+}

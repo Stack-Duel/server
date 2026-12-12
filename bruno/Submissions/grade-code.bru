@@ -1,0 +1,29 @@
+meta {
+  name: Grade Code
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/submission/grade
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "problemSetupId": "{{problemSetupId}}",
+    "code": "def solution(a, b):\n    return a + b",
+    "additionalFiles": null
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("submissionId", res.getBody());
+  }
+}
+
+docs {
+  Grades code against the full hidden test suite and records the result. Returns the submission id, stored into the `submissionId` environment variable. Needs the `submission:create` permission.
+}

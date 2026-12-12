@@ -1,0 +1,19 @@
+meta {
+  name: Get My Campaign Progress
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/:campaignId/progress
+  body: none
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+docs {
+  The signed-in user's progress through one campaign, unit by unit.
+}

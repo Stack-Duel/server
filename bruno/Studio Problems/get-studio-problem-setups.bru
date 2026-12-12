@@ -1,0 +1,19 @@
+meta {
+  name: Get Studio Problem Setups
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/setups
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+docs {
+  Every language setup on a studio problem.
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Get Public Profile
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/profile/:username
+  body: none
+  auth: inherit
+}
+
+params:path {
+  username: {{username}}
+}
+
+docs {
+  Returns the public profile for a username. Private profiles return only what the owner has chosen to expose.
+}

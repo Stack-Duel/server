@@ -1,0 +1,25 @@
+meta {
+  name: Upsert My Account
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "username": "alice",
+    "picture": "https://example.com/avatar.png",
+    "bio": "Solving duels one problem at a time.",
+    "languageIds": [],
+    "tenantId": null
+  }
+}
+
+docs {
+  Creates the account for the signed-in Auth0 subject, or updates it. `username` must be 20 characters or fewer, `bio` 500 or fewer, and `languageIds` must be distinct known languages.
+}

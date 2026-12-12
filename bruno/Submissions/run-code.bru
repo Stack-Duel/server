@@ -1,0 +1,37 @@
+meta {
+  name: Run Code
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/submission/run
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "problemSetupId": "{{problemSetupId}}",
+    "code": "def solution(a, b):\n    return a + b",
+    "customTestCases": [
+      {
+        "inputs": [
+          "1",
+          "2"
+        ]
+      }
+    ],
+    "additionalFiles": null
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("submissionId", res.getBody());
+  }
+}
+
+docs {
+  Runs code against the sample cases, or against `customTestCases` when you supply them, without scoring it. Returns the submission id, stored into the `submissionId` environment variable. Needs the `submission:create` permission and a running execution engine.
+}

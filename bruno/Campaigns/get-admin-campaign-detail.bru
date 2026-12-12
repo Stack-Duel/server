@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Campaign Detail
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+docs {
+  Full admin view of one campaign. Needs the `campaigns:read:admin` permission.
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Start Language Server Session
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/language-servers/sessions
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "language": "python"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("sessionId", res.getBody().sessionId);
+  }
+}
+
+docs {
+  Starts an LSP session for a language and returns the session id plus the bridge URL the editor connects to. The session id is stored into the `sessionId` environment variable. The bridge itself is a WebSocket, so it is not callable from this collection.
+}

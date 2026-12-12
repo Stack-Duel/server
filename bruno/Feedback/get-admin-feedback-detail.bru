@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Feedback Detail
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feedback/admin/:feedbackId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  feedbackId: {{feedbackId}}
+}
+
+docs {
+  One feedback item with its context and admin notes. Needs the `feedback:read:admin` permission.
+}

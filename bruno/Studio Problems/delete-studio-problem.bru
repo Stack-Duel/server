@@ -1,0 +1,25 @@
+meta {
+  name: Delete Studio Problem
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+body:json {
+  {
+    "confirmationTitle": "Sum of Two Numbers"
+  }
+}
+
+docs {
+  Deletes a studio problem. `confirmationTitle` has to match the problem's current title exactly, which is the guard against deleting the wrong one.
+}

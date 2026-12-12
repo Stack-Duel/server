@@ -1,0 +1,25 @@
+meta {
+  name: Update Flag Default
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin/:id/default
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{featureFlagId}}
+}
+
+body:json {
+  {
+    "defaultEnabled": true
+  }
+}
+
+docs {
+  Flips a flag's default for everyone who has no override and falls outside the rollout.
+}

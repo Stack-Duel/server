@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Flag
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin/:key
+  body: none
+  auth: inherit
+}
+
+params:path {
+  key: {{featureFlagKey}}
+}
+
+docs {
+  One flag by key, with its full configuration.
+}

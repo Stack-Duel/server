@@ -1,0 +1,19 @@
+meta {
+  name: Get Submission Problem Snapshot
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/submission/:submissionId/problem-snapshot
+  body: none
+  auth: inherit
+}
+
+params:path {
+  submissionId: {{submissionId}}
+}
+
+docs {
+  The problem as it was when the submission ran. Use it to read an old submission against a problem that has since changed.
+}

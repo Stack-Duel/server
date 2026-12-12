@@ -1,0 +1,19 @@
+meta {
+  name: Get Campaign by Slug
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/:slug
+  body: none
+  auth: inherit
+}
+
+params:path {
+  slug: {{campaignSlug}}
+}
+
+docs {
+  One published campaign with its modules and units.
+}

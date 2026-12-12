@@ -1,0 +1,24 @@
+meta {
+  name: Get Today's Challenge
+  type: http
+  seq: 1
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/dailychallenge/today
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Today's challenge problem plus the signed-in user's progress on it. Assignment runs on the `DailyChallengeAssignmentJob` schedule, so a fresh local database may have nothing assigned yet.
+}

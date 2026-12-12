@@ -1,0 +1,35 @@
+meta {
+  name: Add Campaign Unit
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/modules/:moduleId/units
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+  moduleId: {{moduleId}}
+}
+
+body:json {
+  {
+    "title": "Reverse a String",
+    "content": "Lesson body in markdown.",
+    "unitType": "Lesson",
+    "estimatedMinutes": 10
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("unitId", res.getBody());
+  }
+}
+
+docs {
+  Adds a unit to a module and returns its id, stored into the `unitId` environment variable. `unitType` is one of `Lesson`, `Challenge`, `Quiz`. Needs the `campaigns:manage:admin` permission.
+}

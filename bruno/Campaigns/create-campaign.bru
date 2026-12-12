@@ -1,0 +1,29 @@
+meta {
+  name: Create Campaign
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Arrays and Strings",
+    "description": "Work through the core array and string patterns.",
+    "difficulty": "Beginner"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("campaignId", res.getBody());
+  }
+}
+
+docs {
+  Creates a draft campaign and returns its id, stored into the `campaignId` environment variable. `difficulty` is one of `Beginner`, `Intermediate`, `Advanced`, `Expert`. Needs the `campaigns:manage:admin` permission.
+}

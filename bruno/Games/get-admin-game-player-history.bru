@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Game Player History
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/admin/:gameId/history
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  Per-player timeline for one game: submissions, skips, and scoring events. Needs the `games:read:admin` permission.
+}

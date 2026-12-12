@@ -1,0 +1,19 @@
+meta {
+  name: Get Profile Game Stats
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/profile/:username/stats
+  body: none
+  auth: inherit
+}
+
+params:path {
+  username: {{username}}
+}
+
+docs {
+  Returns aggregate game statistics (wins, losses, streaks) for a username.
+}

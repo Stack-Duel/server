@@ -1,0 +1,28 @@
+meta {
+  name: Upsert Studio Setup Solution
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/setups/reference-solution
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+body:json {
+  {
+    "languageVersionId": "{{languageVersionId}}",
+    "starterCode": "def solution(a, b):\n    pass",
+    "functionName": "solution",
+    "referenceSolution": "def solution(a, b):\n    return a + b"
+  }
+}
+
+docs {
+  Sets starter code and reference solution for one language setup in the studio.
+}

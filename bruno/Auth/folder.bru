@@ -1,0 +1,16 @@
+meta {
+  name: Auth
+  seq: 1
+}
+
+docs {
+  Requests that drive the Auth0 sign-in and give you a token to work with.
+
+  The collection authenticates with OAuth 2.0 authorization code + PKCE against Auth0,
+  stored under the credentials id `stackduel`. The first request that inherits collection
+  auth opens the Auth0 Universal Login page in a window; after you sign in, Bruno keeps the
+  access token and attaches it as `Authorization: Bearer ...` to every request.
+
+  Use **Sign In and Fetch Token** to start the flow deliberately, and **Force Re-Sign In**
+  when you want the login page again (switching accounts, or picking up changed permissions).
+}

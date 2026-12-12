@@ -1,0 +1,35 @@
+meta {
+  name: Create Studio Problem
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Sum of Two Numbers",
+    "question": "Return the sum of the two integers.",
+    "difficulty": 1,
+    "timeLimitMs": 2000,
+    "memoryLimitMb": 128,
+    "tags": [
+      "math"
+    ],
+    "trackId": "{{trackId}}"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("problemId", res.getBody());
+  }
+}
+
+docs {
+  Creates a draft problem in the studio and returns its id, stored into the `problemId` environment variable. Needs the `problems:create:admin` permission.
+}

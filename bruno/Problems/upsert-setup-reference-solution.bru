@@ -1,0 +1,28 @@
+meta {
+  name: Upsert Setup Reference Solution
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId/setups/reference-solution
+  body: json
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "languageVersionId": "{{languageVersionId}}",
+    "initialCode": "def solution(a, b):\n    pass",
+    "functionName": "solution",
+    "referenceSolutionCode": "def solution(a, b):\n    return a + b"
+  }
+}
+
+docs {
+  Sets the starter code and the reference solution for one language setup. The reference solution is what generates expected outputs during validation. Needs the `problems:create:admin` permission.
+}

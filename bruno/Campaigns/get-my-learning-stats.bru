@@ -1,0 +1,15 @@
+meta {
+  name: Get My Learning Stats
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/stats
+  body: none
+  auth: inherit
+}
+
+docs {
+  Aggregate learning stats for the signed-in user: units completed, time spent, streaks.
+}

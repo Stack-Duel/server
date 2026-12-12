@@ -1,0 +1,33 @@
+meta {
+  name: Get Admin Users
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/admin?page=1&size=20&timestamp={{$isoTimestamp}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 1
+  size: 20
+  timestamp: {{$isoTimestamp}}
+  ~search: 
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a page of results", function () {
+    expect(res.getBody()).to.have.property("results").that.is.an("array");
+    expect(res.getBody()).to.have.property("total").that.is.a("number");
+  });
+}
+
+docs {
+  Paged user list for the admin screens. Needs the `users:read:admin` permission.
+}

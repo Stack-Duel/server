@@ -1,0 +1,27 @@
+meta {
+  name: Get Problem Submissions
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/:slug/submissions?page=1&size=20&timestamp={{$isoTimestamp}}&type=MySubmissions&sortBy=Newest
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 1
+  size: 20
+  timestamp: {{$isoTimestamp}}
+  type: MySubmissions
+  sortBy: Newest
+}
+
+params:path {
+  slug: {{problemSlug}}
+}
+
+docs {
+  Paged submissions for a problem. `type` is `MySubmissions` or `UserSolutions`; `sortBy` is `Newest` or `Oldest`. Needs the `submission:view` permission.
+}

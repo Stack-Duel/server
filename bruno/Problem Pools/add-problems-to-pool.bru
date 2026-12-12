@@ -1,0 +1,30 @@
+meta {
+  name: Add Problems to Pool
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problempool/:poolKey/problems/bulk
+  body: json
+  auth: inherit
+}
+
+params:path {
+  poolKey: {{poolKey}}
+}
+
+body:json {
+  {
+    "problemIds": [
+      "{{problemId}}"
+    ],
+    "selectAllMatching": false,
+    "search": null,
+    "excludedProblemIds": []
+  }
+}
+
+docs {
+  Adds many problems at once and returns how many were added. Set `selectAllMatching` to add everything matching `search` instead of the explicit `problemIds`, minus `excludedProblemIds`.
+}

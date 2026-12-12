@@ -1,0 +1,19 @@
+meta {
+  name: Enroll in Campaign
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/:campaignId/enroll
+  body: none
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+docs {
+  Enrolls the signed-in user and returns the enrollment id. Prerequisite campaigns have to be finished first.
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Get Problem Reaction
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/:problemId/reaction
+  body: none
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+docs {
+  Reaction counts for a problem, plus the signed-in user's own reaction.
+}

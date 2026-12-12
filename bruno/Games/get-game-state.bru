@@ -1,0 +1,19 @@
+meta {
+  name: Get Game State
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  Full state of one game: players, scores, current problem, and remaining time.
+}

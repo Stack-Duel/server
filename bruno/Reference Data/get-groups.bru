@@ -1,0 +1,25 @@
+meta {
+  name: Get Groups
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/group
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array", function () {
+    expect(res.getBody()).to.be.an("array");
+  });
+}
+
+docs {
+  Every RBAC group. Feeds **Users / Update User Groups** and the group flag overrides. Needs the `users:read:admin` permission.
+}

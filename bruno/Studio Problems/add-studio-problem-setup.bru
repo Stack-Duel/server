@@ -1,0 +1,25 @@
+meta {
+  name: Add Studio Problem Setup
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/setups
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+body:json {
+  {
+    "languageVersionId": "{{languageVersionId}}"
+  }
+}
+
+docs {
+  Adds a language setup and returns its id.
+}

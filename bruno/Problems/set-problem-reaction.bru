@@ -1,0 +1,25 @@
+meta {
+  name: Set Problem Reaction
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/:problemId/reaction
+  body: json
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "reactionTypeKey": "like"
+  }
+}
+
+docs {
+  Sets or clears the signed-in user's reaction to a problem and returns the updated counts.
+}

@@ -1,0 +1,12 @@
+{
+  "name": "stackduel-bruno",
+  "private": true,
+  "description": "Bruno collection for the StackDuel API",
+  "scripts": {
+    "smoke": "bru run --env local --tags smoke -r",
+    "run:local": "bru run --env local -r"
+  },
+  "devDependencies": {
+    "@usebruno/cli": "^4.4.0"
+  }
+}

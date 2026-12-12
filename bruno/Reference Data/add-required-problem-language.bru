@@ -1,0 +1,21 @@
+meta {
+  name: Add Required Problem Language
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem-required-language/admin
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "languageVersionId": "{{languageVersionId}}"
+  }
+}
+
+docs {
+  Marks a language version as required on new problems. Needs the `required-problem-languages:manage` permission.
+}

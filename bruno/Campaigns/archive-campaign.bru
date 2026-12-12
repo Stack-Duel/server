@@ -1,0 +1,19 @@
+meta {
+  name: Archive Campaign
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/archive
+  body: none
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+docs {
+  Archives a campaign, hiding it from the path without deleting progress. Needs the `campaigns:manage:admin` permission.
+}

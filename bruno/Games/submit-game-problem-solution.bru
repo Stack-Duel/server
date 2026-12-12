@@ -1,0 +1,27 @@
+meta {
+  name: Submit Game Problem Solution
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId/problems/:problemId/submit
+  body: json
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "problemSetupId": "{{problemSetupId}}",
+    "code": "def solution(n):\n    return n"
+  }
+}
+
+docs {
+  Grades a solution for the current problem in a running game and returns the submission id. Poll it with **Submissions / Get Submission Status**, or listen on the `submission` SignalR hub.
+}

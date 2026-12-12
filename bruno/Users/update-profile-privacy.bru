@@ -1,0 +1,21 @@
+meta {
+  name: Update Profile Privacy
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/profile-privacy
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "isPrivate": true
+  }
+}
+
+docs {
+  Toggles whether the signed-in user's profile is hidden from other players.
+}

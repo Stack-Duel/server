@@ -1,0 +1,19 @@
+meta {
+  name: Submit Problem for Validation
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId/submit-for-validation
+  body: none
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+docs {
+  Queues the problem for validation: the reference solution is run against the generated cases through the execution engine. Needs the `problems:submit:admin` permission.
+}

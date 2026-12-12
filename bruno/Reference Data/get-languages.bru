@@ -1,0 +1,28 @@
+meta {
+  name: Get Languages
+  type: http
+  seq: 1
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/language
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array", function () {
+    expect(res.getBody()).to.be.an("array");
+  });
+}
+
+docs {
+  Every supported language with its versions. `languageId` and `languageVersionId` in the environment come from here.
+}

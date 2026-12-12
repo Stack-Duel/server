@@ -1,0 +1,19 @@
+meta {
+  name: Upload Avatar
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/avatar
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file()
+}
+
+docs {
+  Uploads a new avatar image for the signed-in user and returns its URL. Pick a file for the `file` form field in the Body tab. The image goes to blob storage (Azurite locally), so storage has to be running.
+}

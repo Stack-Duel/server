@@ -1,0 +1,19 @@
+meta {
+  name: Get Ordered Pool Members
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problempool/:poolKey/problems/ordered
+  body: none
+  auth: inherit
+}
+
+params:path {
+  poolKey: {{poolKey}}
+}
+
+docs {
+  Pool members in their curated order, which is the order they are served in.
+}

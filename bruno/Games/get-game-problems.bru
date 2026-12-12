@@ -1,0 +1,19 @@
+meta {
+  name: Get Game Problems
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId/problems
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  The problems served in a game, with each player's result per problem.
+}

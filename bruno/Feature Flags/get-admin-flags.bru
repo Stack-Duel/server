@@ -1,0 +1,15 @@
+meta {
+  name: Get Admin Flags
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin
+  body: none
+  auth: inherit
+}
+
+docs {
+  Every flag with its default, rollout percentage, and overrides.
+}

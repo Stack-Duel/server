@@ -1,0 +1,33 @@
+meta {
+  name: Get Leaderboard
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/leaderboard?gameModeKey={{gameModeKey}}&timeLimitInSeconds=900&page=1&size=20
+  body: none
+  auth: inherit
+}
+
+params:query {
+  gameModeKey: {{gameModeKey}}
+  timeLimitInSeconds: 900
+  page: 1
+  size: 20
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a page of results", function () {
+    expect(res.getBody()).to.have.property("results").that.is.an("array");
+    expect(res.getBody()).to.have.property("total").that.is.a("number");
+  });
+}
+
+docs {
+  Paged rankings for one mode and time limit. Mode keys come from **Games / Get Game Modes**.
+}

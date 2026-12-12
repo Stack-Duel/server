@@ -1,0 +1,20 @@
+meta {
+  name: Skip Game Problem
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId/problems/:problemId/skip
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+  problemId: {{problemId}}
+}
+
+docs {
+  Skips the current problem, when the game mode allows skips.
+}

@@ -1,0 +1,26 @@
+meta {
+  name: Update Feedback Status
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feedback/admin/:feedbackId/status
+  body: json
+  auth: inherit
+}
+
+params:path {
+  feedbackId: {{feedbackId}}
+}
+
+body:json {
+  {
+    "status": "Triaged",
+    "adminNote": "Reproduced on the scrum environment."
+  }
+}
+
+docs {
+  Moves a feedback item through triage. `status` is one of `New`, `Triaged`, `InProgress`, `Resolved`, `WontFix`. Needs the `feedback:update:admin` permission.
+}

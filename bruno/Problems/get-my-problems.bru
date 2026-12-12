@@ -1,0 +1,33 @@
+meta {
+  name: Get My Problems
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/mine?page=1&size=20&timestamp={{$isoTimestamp}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 1
+  size: 20
+  timestamp: {{$isoTimestamp}}
+  ~search: 
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a page of results", function () {
+    expect(res.getBody()).to.have.property("results").that.is.an("array");
+    expect(res.getBody()).to.have.property("total").that.is.a("number");
+  });
+}
+
+docs {
+  Paged list of problems the signed-in user authored, across every status. Needs the `studio:problems:read` permission. Add repeated `statuses` params to filter, for example `statuses=Draft&statuses=Pending`.
+}

@@ -1,0 +1,41 @@
+meta {
+  name: Set Sample Test Cases
+  type: http
+  seq: 17
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId/sample-test-cases
+  body: json
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "testCases": [
+      {
+        "name": "Example 1",
+        "inputs": [
+          {
+            "value": "1",
+            "valueType": "int"
+          },
+          {
+            "value": "2",
+            "valueType": "int"
+          }
+        ],
+        "expectedOutputValue": "3",
+        "expectedOutputValueType": "int"
+      }
+    ]
+  }
+}
+
+docs {
+  Replaces the sample cases shown to players on the problem page. Needs the `problems:create:admin` permission.
+}

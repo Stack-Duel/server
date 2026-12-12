@@ -1,0 +1,21 @@
+meta {
+  name: Join Game by Code
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/join-by-code
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "joinCode": "{{joinCode}}"
+  }
+}
+
+docs {
+  Joins a lobby using the short code the host shares, and returns the game id.
+}

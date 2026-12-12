@@ -1,0 +1,37 @@
+meta {
+  name: Create Game
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "gameModeKey": "{{gameModeKey}}",
+    "trackSelections": [
+      {
+        "trackKey": "{{trackKey}}",
+        "languageIds": [
+          "{{languageId}}"
+        ]
+      }
+    ],
+    "timeLimitInSeconds": 900,
+    "skipsEnabled": true
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("gameId", res.getBody());
+  }
+}
+
+docs {
+  Opens a new lobby and returns its id, which is stored into the `gameId` environment variable for the rest of the folder. Mode keys come from **Get Game Modes**, track keys from **Get Tracks**, and language ids from **Languages / Get Languages**.
+}

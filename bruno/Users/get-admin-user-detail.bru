@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin User Detail
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/admin/:id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{userId}}
+}
+
+docs {
+  Full admin view of one user, including groups and activity. Needs the `users:read:admin` permission.
+}

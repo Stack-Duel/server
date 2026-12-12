@@ -1,0 +1,29 @@
+meta {
+  name: Set Unit Problems
+  type: http
+  seq: 17
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/modules/:moduleId/units/:unitId/problems
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+  moduleId: {{moduleId}}
+  unitId: {{unitId}}
+}
+
+body:json {
+  {
+    "problemIds": [
+      "{{problemId}}"
+    ]
+  }
+}
+
+docs {
+  Replaces the problems attached to a challenge unit, in order. Needs the `campaigns:manage:admin` permission.
+}

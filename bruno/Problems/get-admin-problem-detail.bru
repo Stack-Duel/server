@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Problem Detail
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+docs {
+  Full admin view of one problem: setups, generation parameters, sample cases, and validation state. Needs the `problems:read:admin` permission.
+}

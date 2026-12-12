@@ -1,0 +1,30 @@
+meta {
+  name: Create Flag
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "key": "campaigns",
+    "name": "Campaigns",
+    "description": "Learning path and campaign endpoints.",
+    "defaultEnabled": false
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("featureFlagId", res.getBody());
+  }
+}
+
+docs {
+  Creates a flag and returns its id, stored into the `featureFlagId` environment variable.
+}

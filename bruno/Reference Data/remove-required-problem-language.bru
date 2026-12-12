@@ -1,0 +1,19 @@
+meta {
+  name: Remove Required Problem Language
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem-required-language/admin/:id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{requiredProblemLanguageId}}
+}
+
+docs {
+  Drops a required language version. Needs the `required-problem-languages:manage` permission.
+}

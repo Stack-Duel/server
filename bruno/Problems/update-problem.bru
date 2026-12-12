@@ -1,0 +1,34 @@
+meta {
+  name: Update Problem
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "title": "Sum of Two Numbers",
+    "question": "Return the sum of the two integers.",
+    "difficulty": 2,
+    "timeLimitMs": 2000,
+    "memoryLimitMb": 128,
+    "tags": [
+      "math",
+      "easy"
+    ],
+    "status": "Draft"
+  }
+}
+
+docs {
+  Updates a problem's metadata. `status` is one of `Draft`, `Published`, `Archived`, `Pending`, `Failed`. Needs the `problems:update:admin` permission.
+}

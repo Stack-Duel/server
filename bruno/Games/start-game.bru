@@ -1,0 +1,19 @@
+meta {
+  name: Start Game
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId/start
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  Starts a pending game. Host only, and the lobby needs enough players for the mode.
+}

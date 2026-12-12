@@ -1,0 +1,26 @@
+meta {
+  name: Set User Override
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin/:id/user-overrides/:userId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{featureFlagId}}
+  userId: {{userId}}
+}
+
+body:json {
+  {
+    "effect": "Allow"
+  }
+}
+
+docs {
+  Pins a flag on or off for one user. `effect` is `Allow` or `Deny`, and beats the default and the rollout.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Set Campaign Prerequisites
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/prerequisites
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+body:json {
+  {
+    "requiredCampaignIds": []
+  }
+}
+
+docs {
+  Replaces the campaigns a learner has to finish before this one unlocks. Needs the `campaigns:manage:admin` permission.
+}

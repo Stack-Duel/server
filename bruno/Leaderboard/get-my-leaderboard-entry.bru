@@ -1,0 +1,20 @@
+meta {
+  name: Get My Leaderboard Entry
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/leaderboard/me?gameModeKey={{gameModeKey}}&timeLimitInSeconds=900
+  body: none
+  auth: inherit
+}
+
+params:query {
+  gameModeKey: {{gameModeKey}}
+  timeLimitInSeconds: 900
+}
+
+docs {
+  The signed-in user's rank and rating for one mode and time limit.
+}

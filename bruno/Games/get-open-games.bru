@@ -1,0 +1,35 @@
+meta {
+  name: Get Open Games
+  type: http
+  seq: 15
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game?page=1&size=20
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~gameModeKey: 
+  page: 1
+  size: 20
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a page of results", function () {
+    expect(res.getBody()).to.have.property("results").that.is.an("array");
+    expect(res.getBody()).to.have.property("total").that.is.a("number");
+  });
+}
+
+docs {
+  Paged list of joinable lobbies. Leave `gameModeKey` blank for every mode.
+}

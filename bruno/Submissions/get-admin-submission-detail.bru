@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Submission Detail
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/submission/admin/:submissionId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  submissionId: {{submissionId}}
+}
+
+docs {
+  Full admin view of one submission: code, engine response, and per-case results. Needs the `submissions:read:admin` permission.
+}

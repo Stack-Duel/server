@@ -1,0 +1,19 @@
+meta {
+  name: Get Problem by Slug
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/:slug
+  body: none
+  auth: inherit
+}
+
+params:path {
+  slug: {{problemSlug}}
+}
+
+docs {
+  One published problem with its per-language setups. Anonymous callers are allowed.
+}

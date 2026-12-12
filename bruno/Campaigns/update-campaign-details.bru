@@ -1,0 +1,28 @@
+meta {
+  name: Update Campaign Details
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+body:json {
+  {
+    "title": "Arrays and Strings",
+    "description": "Work through the core array and string patterns.",
+    "difficulty": "Beginner",
+    "iconKey": null
+  }
+}
+
+docs {
+  Updates a campaign's title, description, difficulty, and icon. Needs the `campaigns:manage:admin` permission.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Judge0 Callback
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/judge0/callback?key={{judge0CallbackSecret}}&submissionId={{submissionId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  key: {{judge0CallbackSecret}}
+  submissionId: {{submissionId}}
+}
+
+docs {
+  Judge0 calls this when a submission finishes, and the API then pulls the result.
+
+  Anonymous by design, guarded by the `key` query parameter, which has to match
+  `ExecutionEngines:Judge0:CallbackSecret`. Set `judge0CallbackSecret` in the environment (or
+  leave it out of a committed environment and keep it in `.env`) to replay a callback by
+  hand against a local API.
+}

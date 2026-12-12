@@ -1,0 +1,33 @@
+meta {
+  name: Update Studio Problem Metadata
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+body:json {
+  {
+    "title": "Sum of Two Numbers",
+    "question": "Return the sum of the two integers.",
+    "difficulty": 2,
+    "timeLimitMs": 2000,
+    "memoryLimitMb": 128,
+    "tags": [
+      "math",
+      "easy"
+    ]
+  }
+}
+
+docs {
+  Updates title, prompt, difficulty, limits, and tags on a studio problem.
+}

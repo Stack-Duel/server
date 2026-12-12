@@ -1,0 +1,26 @@
+meta {
+  name: Set Group Override
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin/:id/group-overrides/:groupId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{featureFlagId}}
+  groupId: {{groupId}}
+}
+
+body:json {
+  {
+    "effect": "Allow"
+  }
+}
+
+docs {
+  Pins a flag on or off for an RBAC group. `effect` is `Allow` or `Deny`.
+}

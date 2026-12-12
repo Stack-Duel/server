@@ -1,0 +1,41 @@
+meta {
+  name: Set Studio Sample Test Cases
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/sample-test-cases
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+body:json {
+  {
+    "testCases": [
+      {
+        "name": "Example 1",
+        "inputs": [
+          {
+            "value": "1",
+            "valueType": "int"
+          },
+          {
+            "value": "2",
+            "valueType": "int"
+          }
+        ],
+        "expectedOutputValue": "3",
+        "expectedOutputValueType": "int"
+      }
+    ]
+  }
+}
+
+docs {
+  Studio equivalent of **Problems / Set Sample Test Cases**.
+}

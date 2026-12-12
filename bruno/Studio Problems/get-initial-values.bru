@@ -1,0 +1,15 @@
+meta {
+  name: Get Initial Values
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/initial-values
+  body: none
+  auth: inherit
+}
+
+docs {
+  Defaults and option lists for a new studio problem: tracks, languages, limits, and value types.
+}

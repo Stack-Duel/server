@@ -1,0 +1,35 @@
+meta {
+  name: Force Re-Sign In
+  type: http
+  seq: 2
+  tags: [
+    auth
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user
+  body: none
+  auth: inherit
+}
+
+script:pre-request {
+  bru.resetOauth2Credential("stackduel");
+}
+
+script:post-response {
+  const token = bru.getOauth2CredentialVar("$oauth2.stackduel.access_token");
+
+  if (token) {
+    bru.setGlobalEnvVar("accessToken", token);
+  }
+}
+
+docs {
+  Throws away the cached Auth0 token and signs in again from scratch.
+
+  Use it to switch accounts, or after changing a user's groups or permissions in Auth0 or in
+  the database, where the cached token would otherwise still carry the old claims. The
+  pre-request script clears the `stackduel` credential, so Bruno has to open the Auth0
+  sign-in page again for this request.
+}

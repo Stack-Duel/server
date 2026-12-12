@@ -1,0 +1,15 @@
+meta {
+  name: Get Admin Dashboard Stats
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/dashboard/admin
+  body: none
+  auth: inherit
+}
+
+docs {
+  Platform-wide counters for the admin dashboard. Needs the `dashboard:read:admin` permission.
+}

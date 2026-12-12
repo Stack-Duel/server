@@ -1,0 +1,19 @@
+meta {
+  name: Cancel Studio Problem Validation
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/cancel-validation
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+docs {
+  Cancels an in-flight validation run and puts the problem back to draft.
+}

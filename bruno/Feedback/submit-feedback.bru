@@ -1,0 +1,25 @@
+meta {
+  name: Submit Feedback
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feedback
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "type": "Bug",
+    "message": "The timer kept running after the duel ended.",
+    "rating": 4,
+    "contextType": "Game",
+    "contextEntityId": "{{gameId}}"
+  }
+}
+
+docs {
+  Files feedback and returns its id. `type` is one of `Bug`, `FeatureRequest`, `Question`, `General`; `contextType` is one of `None`, `Problem`, `Game`, `Submission`, and decides what `contextEntityId` points at. Needs the `feedback:create` permission.
+}

@@ -2,5 +2,9 @@
   "version": "1",
   "name": "StackDuel API",
   "type": "collection",
-  "ignore": ["node_modules", ".git"]
+  "ignore": ["node_modules", ".git", ".env"],
+  "presets": {
+    "requestType": "http",
+    "requestUrl": "{{baseUrl}}/api/v{{apiVersion}}/"
+  }
 }

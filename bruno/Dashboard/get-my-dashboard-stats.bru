@@ -1,0 +1,24 @@
+meta {
+  name: Get My Dashboard Stats
+  type: http
+  seq: 1
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/dashboard/me
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Everything the player dashboard shows for the signed-in user: recent games, streaks, and solved counts.
+}

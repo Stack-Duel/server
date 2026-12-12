@@ -1,0 +1,32 @@
+meta {
+  name: Add Campaign Module
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/modules
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+}
+
+body:json {
+  {
+    "title": "Two Pointers",
+    "description": "Scan from both ends."
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200 || res.getStatus() === 201) {
+    bru.setEnvVar("moduleId", res.getBody());
+  }
+}
+
+docs {
+  Adds a module to a campaign and returns its id, stored into the `moduleId` environment variable. Needs the `campaigns:manage:admin` permission.
+}

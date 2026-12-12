@@ -1,0 +1,20 @@
+meta {
+  name: Remove Group Override
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/api/v{{apiVersion}}/feature-flag/admin/:id/group-overrides/:groupId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{featureFlagId}}
+  groupId: {{groupId}}
+}
+
+docs {
+  Drops a group override.
+}

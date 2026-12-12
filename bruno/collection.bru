@@ -1,22 +1,70 @@
+headers {
+  Accept: application/json
+}
+
 auth {
   mode: oauth2
 }
 
 auth:oauth2 {
   grant_type: authorization_code
-  callback_url:
-  authorization_url: {{process.env.CLERK_AUTHORIZATION_URL}}
-  access_token_url: {{process.env.CLERK_TOKEN_URL}}
-  refresh_token_url:
-  client_id: {{process.env.CLERK_CLIENT_ID}}
-  client_secret:
-  scope: {{process.env.CLERK_SCOPE}}
-  state:
+  callback_url: {{auth0CallbackUrl}}
+  authorization_url: https://{{auth0Domain}}/authorize
+  access_token_url: https://{{auth0Domain}}/oauth/token
+  refresh_token_url: https://{{auth0Domain}}/oauth/token
+  client_id: {{auth0ClientId}}
+  client_secret: {{process.env.AUTH0_CLIENT_SECRET}}
+  scope: {{auth0Scope}}
+  state: 
   pkce: true
   credentials_placement: body
-  credentials_id: credentials
+  credentials_id: stackduel
+  token_source: access_token
   token_placement: header
   token_header_prefix: Bearer
   auto_fetch_token: true
   auto_refresh_token: true
+}
+
+auth:oauth2:additional_params:auth_req:queryparams {
+  audience: {{auth0Audience}}
+  ~prompt: login
+}
+
+docs {
+  # StackDuel API
+  
+  Every request here talks to `StackDuel.Api` and inherits Auth0 authentication from this
+  collection, except the anonymous webhook under **Webhooks**.
+  
+  ## Signing in
+  
+  Auth is OAuth 2.0 authorization code with PKCE, stored under the credentials id
+  `stackduel`. The first request you send opens the Auth0 Universal Login page in a window;
+  after you sign in, Bruno caches the access token and sends it as
+  `Authorization: Bearer ...`. The `audience` parameter on the authorization request is what
+  makes Auth0 mint a JWT for this API rather than an opaque userinfo token, so leave it set.
+  
+  Start with **Auth / Sign In and Fetch Token**. Use **Auth / Force Re-Sign In** to switch
+  accounts or pick up changed permissions, and **Auth / Show Token Claims** when a request
+  comes back `401` or `403`.
+  
+  Enable the disabled `prompt: login` parameter on the Auth tab if you want Auth0 to ask for
+  credentials every time instead of reusing its own session.
+  
+  ## Environments
+  
+  Pick an environment before sending anything: `local` points at `http://localhost:5041`,
+  `scrum` and `production` read their base URL from `.env`. Tenant-specific Auth0 values
+  come from `.env` too, so nothing secret lives in a committed file. See `README.md`.
+  
+  ## Conventions
+  
+  - `{{baseUrl}}/api/v{{apiVersion}}/...` everywhere, so an API version bump is one variable.
+  - Path segments use `:name` placeholders bound in the request's Path tab.
+  - Optional query parameters ship disabled. Tick them to use them.
+  - Requests that create something store the new id into an environment variable, so the
+    folder's remaining requests work without copy-paste.
+  - Read-only requests that need no setup are tagged `smoke`, so `bru run --tags smoke` is
+    a quick health check of a running API.
 }

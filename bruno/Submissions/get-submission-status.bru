@@ -1,0 +1,19 @@
+meta {
+  name: Get Submission Status
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/submission/:submissionId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  submissionId: {{submissionId}}
+}
+
+docs {
+  Current status and per-case results for one submission. Grading is asynchronous, so poll this (or subscribe to the `submission` SignalR hub) until it leaves the pending state.
+}

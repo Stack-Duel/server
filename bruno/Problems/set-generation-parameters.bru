@@ -1,0 +1,38 @@
+meta {
+  name: Set Generation Parameters
+  type: http
+  seq: 16
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId/generation-parameters
+  body: json
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "parameters": [
+      {
+        "name": "a",
+        "valueType": "int",
+        "min": 0,
+        "max": 1000,
+        "lengthMin": null,
+        "lengthMax": null,
+        "charset": null
+      }
+    ],
+    "outputValueType": "int",
+    "targetCaseCount": 20,
+    "seed": 42
+  }
+}
+
+docs {
+  Describes how test cases are generated: one entry per solution parameter, the output type, how many cases to generate, and the random seed. Needs the `problems:create:admin` permission.
+}

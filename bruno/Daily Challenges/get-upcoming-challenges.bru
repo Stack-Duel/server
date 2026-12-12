@@ -1,0 +1,15 @@
+meta {
+  name: Get Upcoming Challenges
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/dailychallenge/admin/upcoming
+  body: none
+  auth: inherit
+}
+
+docs {
+  The scheduled challenges ahead, for the admin calendar. Needs the `problems:read:admin` permission.
+}

@@ -1,0 +1,54 @@
+meta {
+  name: Sign In and Fetch Token
+  type: http
+  seq: 1
+  tags: [
+    auth
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  const token = bru.getOauth2CredentialVar("$oauth2.stackduel.access_token");
+
+  if (!token) {
+    throw new Error("No Auth0 access token. Check the Auth tab on the collection settings.");
+  }
+
+  bru.setGlobalEnvVar("accessToken", token);
+
+  const [, payload] = token.split(".");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+
+  console.log("Signed in as", claims.sub);
+  console.log("Audience", claims.aud);
+  console.log("Expires", new Date(claims.exp * 1000).toISOString());
+  console.log("Access token copied to the global variable accessToken");
+}
+
+tests {
+  test("the API accepts the Auth0 token", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("an access token is stored", function () {
+    expect(bru.getOauth2CredentialVar("$oauth2.stackduel.access_token")).to.be.a("string");
+  });
+}
+
+docs {
+  Starts the Auth0 sign-in and proves the resulting token works against the API.
+
+  Run this first. Bruno opens the Auth0 Universal Login page, you sign in, and the access
+  token is cached under the `stackduel` credentials id. The post-response script copies the
+  raw token into the global variable `accessToken` and logs its `sub`, `aud`, and expiry, so
+  you can paste it into curl, Scalar, or a test.
+
+  The request itself is `GET /api/v1/user`, which returns the caller's account plus the
+  permissions and feature flags the API resolved for them.
+}

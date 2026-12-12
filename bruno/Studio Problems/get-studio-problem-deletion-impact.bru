@@ -1,0 +1,19 @@
+meta {
+  name: Get Studio Problem Deletion Impact
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id/deletion-impact
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+docs {
+  What deleting a studio problem would remove: setups, submissions, pool memberships, and campaign references. Call this before the delete.
+}

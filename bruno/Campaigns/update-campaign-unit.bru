@@ -1,0 +1,30 @@
+meta {
+  name: Update Campaign Unit
+  type: http
+  seq: 16
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/modules/:moduleId/units/:unitId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+  moduleId: {{moduleId}}
+  unitId: {{unitId}}
+}
+
+body:json {
+  {
+    "title": "Reverse a String",
+    "content": "Lesson body in markdown.",
+    "unitType": "Lesson",
+    "estimatedMinutes": 15
+  }
+}
+
+docs {
+  Updates a unit's title, content, type, and estimate. Needs the `campaigns:manage:admin` permission.
+}

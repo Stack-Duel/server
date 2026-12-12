@@ -1,0 +1,15 @@
+meta {
+  name: Get Required Problem Languages
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem-required-language/admin
+  body: none
+  auth: inherit
+}
+
+docs {
+  The language versions every new problem has to ship a setup for. Needs the `required-problem-languages:manage` permission.
+}

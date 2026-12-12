@@ -1,0 +1,19 @@
+meta {
+  name: Close Lobby
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId/close
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  Host closes a pending lobby, cancelling the game.
+}

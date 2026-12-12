@@ -1,0 +1,19 @@
+meta {
+  name: Get Studio Problem
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/studio/problems/:id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+docs {
+  Full studio view of one problem the signed-in user authored.
+}

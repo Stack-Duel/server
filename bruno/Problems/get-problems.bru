@@ -1,0 +1,36 @@
+meta {
+  name: Get Problems
+  type: http
+  seq: 1
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem?page=1&size=20&timestamp={{$isoTimestamp}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 1
+  size: 20
+  timestamp: {{$isoTimestamp}}
+  ~search: 
+}
+
+tests {
+  test("returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns a page of results", function () {
+    expect(res.getBody()).to.have.property("results").that.is.an("array");
+    expect(res.getBody()).to.have.property("total").that.is.a("number");
+  });
+}
+
+docs {
+  Paged, searchable list of published problems. Anonymous callers are allowed.
+}

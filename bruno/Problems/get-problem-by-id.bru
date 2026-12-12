@@ -1,0 +1,19 @@
+meta {
+  name: Get Problem by Id
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/by-id/:id
+  body: none
+  auth: inherit
+}
+
+params:path {
+  id: {{problemId}}
+}
+
+docs {
+  Same payload as **Get Problem by Slug**, addressed by id.
+}

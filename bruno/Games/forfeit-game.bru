@@ -1,0 +1,19 @@
+meta {
+  name: Forfeit Game
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/:gameId/forfeit
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  Forfeits a running game, handing the win to the opponent.
+}

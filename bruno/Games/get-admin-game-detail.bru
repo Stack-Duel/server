@@ -1,0 +1,19 @@
+meta {
+  name: Get Admin Game Detail
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/game/admin/:gameId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  gameId: {{gameId}}
+}
+
+docs {
+  Admin view of one game's full state. Needs the `games:read:admin` permission.
+}

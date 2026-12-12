@@ -1,0 +1,27 @@
+meta {
+  name: Update Campaign Module
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/campaign/admin/:campaignId/modules/:moduleId
+  body: json
+  auth: inherit
+}
+
+params:path {
+  campaignId: {{campaignId}}
+  moduleId: {{moduleId}}
+}
+
+body:json {
+  {
+    "title": "Two Pointers",
+    "description": "Scan from both ends."
+  }
+}
+
+docs {
+  Renames or re-describes a module. Needs the `campaigns:manage:admin` permission.
+}

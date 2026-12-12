@@ -1,0 +1,20 @@
+meta {
+  name: Remove Problem from Pool
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problempool/:poolKey/problems/:problemId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  poolKey: {{poolKey}}
+  problemId: {{problemId}}
+}
+
+docs {
+  Removes one problem from a pool. The problem itself is untouched.
+}

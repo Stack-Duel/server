@@ -1,0 +1,25 @@
+meta {
+  name: Add Problem Setup
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v{{apiVersion}}/problem/admin/:problemId/setups
+  body: json
+  auth: inherit
+}
+
+params:path {
+  problemId: {{problemId}}
+}
+
+body:json {
+  {
+    "languageVersionId": "{{languageVersionId}}"
+  }
+}
+
+docs {
+  Adds a language setup to a problem and returns the setup id. Needs the `problems:create:admin` permission.
+}

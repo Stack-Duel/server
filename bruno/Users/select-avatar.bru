@@ -1,0 +1,19 @@
+meta {
+  name: Select Avatar
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/avatar/:avatarId
+  body: none
+  auth: inherit
+}
+
+params:path {
+  avatarId: {{avatarId}}
+}
+
+docs {
+  Makes a previously uploaded avatar the current one. Get the id from **Get Avatar History**.
+}

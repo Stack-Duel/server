@@ -1,0 +1,25 @@
+meta {
+  name: Update Scheduled Challenge
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/dailychallenge/admin/:date
+  body: json
+  auth: inherit
+}
+
+params:path {
+  date: {{challengeDate}}
+}
+
+body:json {
+  {
+    "problemId": "{{problemId}}"
+  }
+}
+
+docs {
+  Sets which problem runs on one date. `date` is `yyyy-MM-dd`. Needs the `problems:update:admin` permission.
+}

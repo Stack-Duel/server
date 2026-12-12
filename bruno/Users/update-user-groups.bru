@@ -1,0 +1,27 @@
+meta {
+  name: Update User Groups
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user/:id/groups
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{userId}}
+}
+
+body:json {
+  {
+    "groupIds": [
+      "{{groupId}}"
+    ]
+  }
+}
+
+docs {
+  Replaces a user's RBAC group membership with the given set. Needs the `users:update:groups:admin` permission. Groups come from **Groups / Get Groups**.
+}

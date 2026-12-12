@@ -1,0 +1,37 @@
+meta {
+  name: Show Token Claims
+  type: http
+  seq: 3
+  tags: [
+    auth
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v{{apiVersion}}/user
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  const token = bru.getOauth2CredentialVar("$oauth2.stackduel.access_token");
+
+  if (!token) {
+    throw new Error("No Auth0 access token yet. Run Sign In and Fetch Token first.");
+  }
+
+  const [header, payload] = token.split(".");
+
+  console.log("header", JSON.parse(Buffer.from(header, "base64url").toString("utf8")));
+  console.log("claims", JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+  console.log("api permissions", res.getBody().permissions);
+  console.log("api feature flags", res.getBody().flags);
+}
+
+docs {
+  Decodes the cached access token and prints its header and claims to the console.
+
+  Reach for this when a request comes back `401` or `403`: it shows whether the token's
+  `aud` matches the API's configured audience, when it expires, and which permissions and
+  feature flags the API resolved for the signed-in user.
+}
