@@ -7,7 +7,13 @@ public static class KeyVaultConfigurationExtensions
 {
     private const string KeyVaultUriKey = "KeyVault:Uri";
 
-    public static ConfigurationManager AddKeyVaultSecrets(this ConfigurationManager configuration)
+    public static ConfigurationManager AddKeyVaultSecrets(this ConfigurationManager configuration) =>
+        configuration.AddKeyVaultSecrets(AddAzureKeyVaultProvider);
+
+    internal static ConfigurationManager AddKeyVaultSecrets(
+        this ConfigurationManager configuration,
+        Action<ConfigurationManager, Uri> addProvider
+    )
     {
         string? keyVaultUri = configuration[KeyVaultUriKey];
 
@@ -16,8 +22,11 @@ public static class KeyVaultConfigurationExtensions
             return configuration;
         }
 
-        configuration.AddAzureKeyVault(new Uri(keyVaultUri), new DefaultAzureCredential());
+        addProvider(configuration, new Uri(keyVaultUri));
 
         return configuration;
     }
+
+    private static void AddAzureKeyVaultProvider(ConfigurationManager configuration, Uri keyVaultUri) =>
+        configuration.AddAzureKeyVault(keyVaultUri, new DefaultAzureCredential());
 }
