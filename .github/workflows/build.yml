@@ -136,7 +136,7 @@ jobs:
 
       - name: Build container image
         if: ${{ inputs.container != 'none' }}
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: StackDuel.Api/Dockerfile
@@ -148,7 +148,7 @@ jobs:
 
       - name: Build migrator image
         if: ${{ inputs.container != 'none' }}
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: StackDuel.Api/Dockerfile
@@ -189,7 +189,7 @@ jobs:
 
       - name: Push the scanned image
         if: ${{ inputs.container == 'push' }}
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: StackDuel.Api/Dockerfile
@@ -201,7 +201,7 @@ jobs:
 
       - name: Push the scanned migrator image
         if: ${{ inputs.container == 'push' }}
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: StackDuel.Api/Dockerfile
