@@ -123,52 +123,6 @@ public class CreateCampaignHandlerTests
         Assert.Equal("intro-to-algorithms-4", CapturedCampaign().Slug);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task Handle_BlankTitle_ReturnsInvalid(string title)
-    {
-        Result<Guid> result = await Handle(title);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-        _writeRepository.Verify(x => x.AddAsync(It.IsAny<Campaign>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_TitleOverTwoHundredCharacters_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handle(new string('a', 201));
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_NullDescription_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handle(description: null!);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_DescriptionOverFourThousandCharacters_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handle(description: new string('a', 4001));
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_DifficultyOutsideTheEnum_ReturnsInvalid()
-    {
-        Result<Guid> result = await _handler.Handle(
-            new CreateCampaignCommand("Title", "desc", (CampaignDifficulty)99),
-            CancellationToken.None
-        );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
     [Fact]
     public async Task Handle_NewCampaignStartsAsADraft()
     {
@@ -247,15 +201,6 @@ public class PublishCampaignHandlerTests
         Assert.Equal(ResultStatus.Invalid, result.Status);
         Assert.Contains("draft", result.ValidationErrors.Single().ErrorMessage);
     }
-
-    [Fact]
-    public async Task Handle_EmptyCampaignId_ReturnsInvalid()
-    {
-        Result result = await Handle(Guid.Empty);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-        _writeRepository.Verify(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
 }
 
 public class ArchiveCampaignHandlerTests
@@ -327,12 +272,6 @@ public class ArchiveCampaignHandlerTests
             Times.Never
         );
     }
-
-    [Fact]
-    public async Task Handle_EmptyCampaignId_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.Empty)).Status);
-    }
 }
 
 public class UpdateCampaignDetailsHandlerTests
@@ -395,25 +334,5 @@ public class UpdateCampaignDetailsHandlerTests
             .ReturnsAsync((Campaign?)null);
 
         Assert.Equal(ResultStatus.NotFound, (await Handle(Guid.NewGuid())).Status);
-    }
-
-    [Fact]
-    public async Task Handle_BlankTitle_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.NewGuid(), title: "")).Status);
-    }
-
-    [Fact]
-    public async Task Handle_IconKeyOverTwoHundredCharacters_ReturnsInvalid()
-    {
-        Result result = await Handle(Guid.NewGuid(), iconKey: new string('a', 201));
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_EmptyCampaignId_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.Empty)).Status);
     }
 }

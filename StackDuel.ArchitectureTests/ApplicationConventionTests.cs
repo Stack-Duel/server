@@ -10,7 +10,6 @@ public class ApplicationConventionTests
 {
     private const int MessagesAwaitingVisibilityNormalization = 45;
     private const int ControllersAwaitingFacadeRemoval = 17;
-    private const int HandlersAwaitingValidationBehaviour = 56;
     private const int ServicesAwaitingFacadeRemoval = 17;
 
     private static readonly Assembly ApplicationAssembly = typeof(ICommand).Assembly;
@@ -45,7 +44,7 @@ public class ApplicationConventionTests
     {
         IReadOnlyList<string> handlersTakingAValidator = [.. Handlers().Where(TakesAValidator).Select(Name)];
 
-        AssertRatchet(handlersTakingAValidator, HandlersAwaitingValidationBehaviour, nameof(HandlersAwaitingValidationBehaviour));
+        Assert.Empty(handlersTakingAValidator);
     }
 
     [Fact]

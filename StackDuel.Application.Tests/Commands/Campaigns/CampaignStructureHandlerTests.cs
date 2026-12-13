@@ -76,27 +76,6 @@ public class AddCampaignModuleHandlerTests
     }
 
     [Fact]
-    public async Task Handle_BlankTitle_ReturnsInvalid()
-    {
-        Mock<ICampaignWriteRepository> repository = CampaignFixture.EmptyWriteRepository();
-
-        Result<Guid> result = await Handler(repository)
-            .Handle(new AddCampaignModuleCommand(Guid.NewGuid(), "  ", "desc"), CancellationToken.None);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-        repository.Verify(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_EmptyCampaignId_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(new AddCampaignModuleCommand(Guid.Empty, "Module 1", "desc"), CancellationToken.None);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
     public async Task Handle_SecondModule_IsAppendedAfterTheFirst()
     {
         (Campaign campaign, CampaignModule first) = CampaignFixture.CreateCampaignWithModule();
@@ -152,39 +131,6 @@ public class AddCampaignUnitHandlerTests
         Assert.Equal(ResultStatus.NotFound, result.Status);
         repository.Verify(x => x.SaveChangesAsync(It.IsAny<Campaign>(), It.IsAny<CancellationToken>()), Times.Never);
     }
-
-    [Fact]
-    public async Task Handle_NegativeEstimatedMinutes_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(
-                new AddCampaignUnitCommand(Guid.NewGuid(), Guid.NewGuid(), "Unit 1", "Body.", UnitType.Lesson, -1),
-                CancellationToken.None
-            );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_UnitTypeOutsideTheEnum_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(
-                new AddCampaignUnitCommand(Guid.NewGuid(), Guid.NewGuid(), "Unit 1", "Body.", (UnitType)99, 10),
-                CancellationToken.None
-            );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_EmptyModuleId_ReturnsInvalid()
-    {
-        Result<Guid> result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(Command(Guid.NewGuid(), Guid.Empty), CancellationToken.None);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
 }
 
 public class UpdateCampaignModuleHandlerTests
@@ -233,18 +179,6 @@ public class UpdateCampaignModuleHandlerTests
             );
 
         Assert.Equal(ResultStatus.NotFound, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_BlankTitle_ReturnsInvalid()
-    {
-        Result result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(
-                new UpdateCampaignModuleCommand(Guid.NewGuid(), Guid.NewGuid(), "", "desc"),
-                CancellationToken.None
-            );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
     }
 }
 
@@ -302,26 +236,6 @@ public class UpdateCampaignUnitHandlerTests
             .Handle(Command(campaign.Id, module.Id, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal(ResultStatus.NotFound, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_NegativeEstimatedMinutes_ReturnsInvalid()
-    {
-        Result result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(
-                new UpdateCampaignUnitCommand(
-                    Guid.NewGuid(),
-                    Guid.NewGuid(),
-                    Guid.NewGuid(),
-                    "Renamed",
-                    "body",
-                    UnitType.Lesson,
-                    -1
-                ),
-                CancellationToken.None
-            );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
     }
 }
 
@@ -415,15 +329,6 @@ public class SetCampaignPrerequisitesHandlerTests
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         repository.Verify(x => x.SaveChangesAsync(It.IsAny<Campaign>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_NullList_ReturnsInvalid()
-    {
-        Result result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(new SetCampaignPrerequisitesCommand(Guid.NewGuid(), null!), CancellationToken.None);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
     }
 }
 
@@ -541,17 +446,5 @@ public class SetUnitProblemsHandlerTests
             );
 
         _problemReadRepository.Verify(x => x.ExistsForAdminAsync(problemId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_NullProblemList_ReturnsInvalid()
-    {
-        Result result = await Handler(CampaignFixture.EmptyWriteRepository())
-            .Handle(
-                new SetUnitProblemsCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null!),
-                CancellationToken.None
-            );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
     }
 }

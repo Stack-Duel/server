@@ -124,18 +124,6 @@ public class EnrollInCampaignHandlerTests
             Times.Never
         );
     }
-
-    [Fact]
-    public async Task Handle_EmptyCampaignId_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.Empty, Guid.NewGuid())).Status);
-    }
-
-    [Fact]
-    public async Task Handle_EmptyUserId_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.NewGuid(), Guid.Empty)).Status);
-    }
 }
 
 public class CompleteUnitHandlerTests
@@ -355,18 +343,6 @@ public class CompleteUnitHandlerTests
             x => x.FindEnrollmentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never
         );
-    }
-
-    [Fact]
-    public async Task Handle_EmptyUnitId_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.Empty, Guid.NewGuid())).Status);
-    }
-
-    [Fact]
-    public async Task Handle_EmptyUserId_ReturnsInvalid()
-    {
-        Assert.Equal(ResultStatus.Invalid, (await Handle(Guid.NewGuid(), Guid.Empty)).Status);
     }
 }
 
