@@ -6,11 +6,10 @@ using StackDuel.Domain.Campaigns.Entities;
 namespace StackDuel.Application.Commands.Campaigns.UpdateCampaignDetails;
 
 internal sealed class UpdateCampaignDetailsHandler(
-    ICampaignWriteRepository campaignWriteRepository,
-    IValidator<UpdateCampaignDetailsCommand> validator
-) : AbstractCommandHandler<UpdateCampaignDetailsCommand>(validator)
+    ICampaignWriteRepository campaignWriteRepository
+) : ICommandHandler<UpdateCampaignDetailsCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateCampaignDetailsCommand request,
         CancellationToken cancellationToken
     )

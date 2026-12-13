@@ -12,11 +12,10 @@ namespace StackDuel.Application.Commands.Games.LeaveGame;
 internal sealed class LeaveGameHandler(
     IGameReadRepository gameReadRepository,
     IUnitOfWork unitOfWork,
-    IDomainEventDispatcher domainEventDispatcher,
-    IValidator<LeaveGameCommand> validator
-) : AbstractCommandHandler<LeaveGameCommand>(validator)
+    IDomainEventDispatcher domainEventDispatcher
+) : ICommandHandler<LeaveGameCommand>
 {
-    protected override async Task<Result> HandleValidated(LeaveGameCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(LeaveGameCommand request, CancellationToken cancellationToken)
     {
         Game? game = await gameReadRepository.FindGameByIdAsync(request.GameId, cancellationToken);
 

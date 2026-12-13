@@ -8,11 +8,10 @@ namespace StackDuel.Application.Commands.ProblemPools.ReorderProblemPool;
 
 internal sealed class ReorderProblemPoolHandler(
     IProblemPoolRepository problemPoolRepository,
-    IUnitOfWork unitOfWork,
-    IValidator<ReorderProblemPoolCommand> validator
-) : AbstractCommandHandler<ReorderProblemPoolCommand>(validator)
+    IUnitOfWork unitOfWork
+) : ICommandHandler<ReorderProblemPoolCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         ReorderProblemPoolCommand request,
         CancellationToken cancellationToken
     )

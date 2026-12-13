@@ -8,11 +8,10 @@ namespace StackDuel.Application.Commands.Games.JoinGameByCode;
 
 internal sealed class JoinGameByCodeHandler(
     IGameReadRepository gameReadRepository,
-    IGameJoiner gameJoiner,
-    IValidator<JoinGameByCodeCommand> validator
-) : AbstractCommandHandler<JoinGameByCodeCommand, Guid>(validator)
+    IGameJoiner gameJoiner
+) : ICommandHandler<JoinGameByCodeCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         JoinGameByCodeCommand request,
         CancellationToken cancellationToken
     )

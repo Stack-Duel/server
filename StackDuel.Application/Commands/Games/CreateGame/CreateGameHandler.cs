@@ -17,11 +17,10 @@ internal sealed class CreateGameHandler(
     ITrackReadRepository trackReadRepository,
     ILanguageReadRepository languageReadRepository,
     UserContext userContext,
-    IDomainEventDispatcher domainEventDispatcher,
-    IValidator<CreateGameCommand> validator
-) : AbstractCommandHandler<CreateGameCommand, Guid>(validator)
+    IDomainEventDispatcher domainEventDispatcher
+) : ICommandHandler<CreateGameCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         CreateGameCommand request,
         CancellationToken cancellationToken
     )

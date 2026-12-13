@@ -5,11 +5,10 @@ using StackDuel.Application.Submissions;
 namespace StackDuel.Application.Commands.Submissions.CreateSubmission;
 
 internal sealed class CreateSubmissionHandler(
-    IValidator<CreateSubmissionCommand> validator,
     ISubmissionCreator submissionCreator
-) : AbstractCommandHandler<CreateSubmissionCommand, Guid>(validator)
+) : ICommandHandler<CreateSubmissionCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         CreateSubmissionCommand request,
         CancellationToken cancellationToken
     ) =>

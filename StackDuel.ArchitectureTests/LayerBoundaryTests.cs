@@ -41,7 +41,7 @@ public class LayerBoundaryTests
     {
         var result = Types.InAssembly(DomainAssembly)
             .ShouldNot()
-            .HaveDependencyOnAny("Mediator", "FluentValidation", "Ardalis.Result", "Microsoft.EntityFrameworkCore")
+            .HaveDependencyOnAny("MediatR", "FluentValidation", "Ardalis.Result", "Microsoft.EntityFrameworkCore")
             .GetResult();
 
         AssertPasses(result);
@@ -72,6 +72,22 @@ public class LayerBoundaryTests
         var result = Types.InAssembly(InfrastructureAssembly).ShouldNot().HaveDependencyOn("StackDuel.Api").GetResult();
 
         AssertPasses(result);
+    }
+
+    [Fact]
+    public void Domain_Entities_Should_Not_Expose_Public_Setters()
+    {
+        IReadOnlyList<string> writableProperties =
+        [
+            .. DomainAssembly
+                .GetTypes()
+                .Where(type => typeof(Entity).IsAssignableFrom(type) && !type.IsAbstract)
+                .SelectMany(type => type.GetProperties())
+                .Where(property => property.SetMethod is { IsPublic: true })
+                .Select(property => $"{property.DeclaringType?.Name}.{property.Name}"),
+        ];
+
+        Assert.Empty(writableProperties);
     }
 
     private static void AssertPasses(TestResult result) => Assert.True(result.IsSuccessful);

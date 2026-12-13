@@ -7,11 +7,10 @@ using StackDuel.Domain.FeatureFlags.ValueObjects;
 namespace StackDuel.Application.Commands.FeatureFlags.UpdateFeatureFlagRollout;
 
 internal sealed class UpdateFeatureFlagRolloutHandler(
-    IValidator<UpdateFeatureFlagRolloutCommand> validator,
     IFeatureFlagWriteRepository writeRepository
-) : AbstractCommandHandler<UpdateFeatureFlagRolloutCommand>(validator)
+) : ICommandHandler<UpdateFeatureFlagRolloutCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateFeatureFlagRolloutCommand request,
         CancellationToken cancellationToken
     )

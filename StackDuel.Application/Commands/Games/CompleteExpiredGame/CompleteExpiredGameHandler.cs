@@ -13,14 +13,13 @@ namespace StackDuel.Application.Commands.Games.CompleteExpiredGame;
 internal sealed partial class CompleteExpiredGameHandler(
     IGameReadRepository gameReadRepository,
     IUnitOfWork unitOfWork,
-    IValidator<CompleteExpiredGameCommand> validator,
     IDomainEventDispatcher domainEventDispatcher,
     ILogger<CompleteExpiredGameHandler> logger
-) : AbstractCommandHandler<CompleteExpiredGameCommand, CompleteExpiredGameResult>(validator)
+) : ICommandHandler<CompleteExpiredGameCommand, CompleteExpiredGameResult>
 {
     private static readonly TimeSpan MaxPlausibleDelay = TimeSpan.FromHours(6);
 
-    protected override async Task<Result<CompleteExpiredGameResult>> HandleValidated(
+    public async Task<Result<CompleteExpiredGameResult>> Handle(
         CompleteExpiredGameCommand request,
         CancellationToken cancellationToken
     )

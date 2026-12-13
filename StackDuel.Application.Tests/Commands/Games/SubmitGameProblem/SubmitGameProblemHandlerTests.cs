@@ -51,7 +51,6 @@ public class SubmitGameProblemHandlerTests
             _problemReadRepository.Object,
             _domainEventDispatcher.Object,
             _submissionCreator.Object,
-            new SubmitGameProblemValidator(),
             NullLogger<SubmitGameProblemHandler>.Instance
         );
     }
@@ -75,7 +74,11 @@ public class SubmitGameProblemHandlerTests
     {
         var command = new SubmitGameProblemCommand(Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), "code", Guid.NewGuid());
 
-        Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
+        Result<Guid> result = await ValidationTestHelper.Handle(
+            command,
+            new SubmitGameProblemValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameReadRepository.Verify(

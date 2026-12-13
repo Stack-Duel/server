@@ -22,7 +22,6 @@ public class SubmitFeedbackHandlerTests
         _domainEventDispatcher = new Mock<IDomainEventDispatcher>();
 
         _handler = new SubmitFeedbackHandler(
-            new SubmitFeedbackValidator(),
             new FeedbackSubmissionFactory(),
             _feedbackRepository.Object,
             _domainEventDispatcher.Object
@@ -58,7 +57,11 @@ public class SubmitFeedbackHandlerTests
     {
         var command = ValidCommand() with { Message = "" };
 
-        await _handler.Handle(command, CancellationToken.None);
+        await ValidationTestHelper.Handle(
+            command,
+            new SubmitFeedbackValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         _feedbackRepository.Verify(
             r => r.AddAsync(It.IsAny<FeedbackSubmission>(), It.IsAny<CancellationToken>()),

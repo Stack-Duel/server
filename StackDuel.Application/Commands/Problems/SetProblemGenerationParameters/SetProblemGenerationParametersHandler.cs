@@ -7,11 +7,10 @@ using StackDuel.Domain.Problems.Enums;
 namespace StackDuel.Application.Commands.Problems.SetProblemGenerationParameters;
 
 internal sealed class SetProblemGenerationParametersHandler(
-    IValidator<SetProblemGenerationParametersCommand> validator,
     IProblemRepository problemRepository
-) : AbstractCommandHandler<SetProblemGenerationParametersCommand>(validator)
+) : ICommandHandler<SetProblemGenerationParametersCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         SetProblemGenerationParametersCommand request,
         CancellationToken cancellationToken
     )

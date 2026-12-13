@@ -11,17 +11,16 @@ using StackDuel.Domain.Users.ValueObjects;
 namespace StackDuel.Application.Commands.Users.UploadUserAvatar;
 
 internal sealed class UploadUserAvatarHandler(
-    IValidator<UploadUserAvatarCommand> validator,
     IUserWriteRepository userRepository,
     IUserAvatarWriteRepository userAvatarRepository,
     IAvatarBlobStorage avatarBlobStorage,
     IAvatarImageSanitizer avatarImageSanitizer,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<UploadUserAvatarCommand, string>(validator)
+) : ICommandHandler<UploadUserAvatarCommand, string>
 {
     private const int MaxAvatarsToKeep = 3;
 
-    protected override async Task<Result<string>> HandleValidated(
+    public async Task<Result<string>> Handle(
         UploadUserAvatarCommand request,
         CancellationToken cancellationToken
     )

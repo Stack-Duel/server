@@ -63,7 +63,6 @@ public class UploadUserAvatarHandlerTests
             );
 
         _handler = new UploadUserAvatarHandler(
-            new UploadUserAvatarValidator(),
             _userRepository.Object,
             _userAvatarRepository.Object,
             _avatarBlobStorage.Object,
@@ -192,12 +191,26 @@ public class UploadUserAvatarHandlerTests
     }
 
     [Fact]
-    public async Task Handle_UnrecognizedFileSignature_ReturnsInvalidAndDoesNotUpload()
+    public async Task Handle_SanitizerRejectsTheImage_ReturnsInvalidAndDoesNotUpload()
     {
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), GifBytes, "selfie.gif");
+        var user = new UserFactory().Create(new CreateUserParams("alice", "auth0|abc", null));
+        _userRepository
+            .Setup(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        _avatarImageSanitizer
+            .Setup(x => x.Sanitize(It.IsAny<byte[]>()))
+            .Returns(
+                Result<SanitizedAvatarImage>.Invalid(
+                    new ValidationError("Content", "Image could not be read as a PNG, JPEG or WebP.")
+                )
+            );
+
+        var command = new UploadUserAvatarCommand(Guid.NewGuid(), ValidPngBytes, "selfie.png");
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
+        Assert.Equal("Image could not be read as a PNG, JPEG or WebP.", Assert.Single(result.ValidationErrors).ErrorMessage);
         _avatarBlobStorage.Verify(
             x =>
                 x.UploadAsync(
@@ -209,38 +222,5 @@ public class UploadUserAvatarHandlerTests
                 ),
             Times.Never
         );
-    }
-
-    [Fact]
-    public async Task Handle_SpoofedSignature_ReturnsInvalidAndDoesNotUpload()
-    {
-        byte[] htmlDisguisedAsBytes = "<script>alert(1)</script>"u8.ToArray();
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), htmlDisguisedAsBytes, "selfie.png");
-        Result<string> result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-        _avatarBlobStorage.Verify(
-            x =>
-                x.UploadAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<byte[]>(),
-                    It.IsAny<string>(),
-                    It.IsAny<CancellationToken>()
-                ),
-            Times.Never
-        );
-    }
-
-    [Fact]
-    public async Task Handle_ContentTooLarge_ReturnsInvalid()
-    {
-        byte[] content = new byte[UploadUserAvatarValidator.MaxContentBytes + 1];
-        ValidPngBytes.CopyTo(content, 0);
-
-        var command = new UploadUserAvatarCommand(Guid.NewGuid(), content, "selfie.png");
-        Result<string> result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
     }
 }
