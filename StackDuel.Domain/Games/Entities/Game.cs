@@ -164,6 +164,8 @@ public sealed class Game : AggregateRoot
 
         Status = GameStatus.Cancelled;
         EndedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new GameCompletedDomainEvent(Id, Status, EndedAt.Value));
     }
 
     public void Forfeit(Guid userId)
@@ -176,7 +178,8 @@ public sealed class Game : AggregateRoot
 
         participant.Forfeit();
 
-        CompleteIfEveryoneStopped();
+        if (!CompleteIfEveryoneStopped())
+            AddDomainEvent(new GameProgressUpdatedDomainEvent(Id));
     }
 
     public GameProblemAttempt EvaluateProblemAttempt(
@@ -248,7 +251,8 @@ public sealed class Game : AggregateRoot
 
         participant.FinishProblems();
 
-        CompleteIfEveryoneStopped();
+        if (!CompleteIfEveryoneStopped())
+            AddDomainEvent(new GameProgressUpdatedDomainEvent(Id));
     }
 
     public bool CompleteIfEveryoneStopped()
@@ -325,6 +329,9 @@ public sealed class Game : AggregateRoot
             participant.UseSkip();
 
         participant.CompleteCurrentRound(outcome, solvingSubmissionId);
+
+        if (outcome == GameRoundOutcome.Skipped)
+            AddDomainEvent(new GameProgressUpdatedDomainEvent(Id));
     }
 
     private GameParticipant RequireParticipant(Guid userId) =>
