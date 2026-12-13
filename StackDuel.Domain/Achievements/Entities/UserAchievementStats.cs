@@ -5,11 +5,6 @@ using System.Numerics;
 
 namespace StackDuel.Domain.Achievements.Entities;
 
-/// <summary>
-/// Denormalized per-user counters that back achievement evaluation. Kept up to date incrementally
-/// by domain event handlers reacting to submissions/games/feedback, so checking a threshold-type
-/// <see cref="AchievementDefinition"/> is an O(1) comparison instead of re-aggregating history.
-/// </summary>
 public sealed class UserAchievementStats : Entity
 {
     public UserAchievementStats(Guid userId)
@@ -62,7 +57,6 @@ public sealed class UserAchievementStats : Entity
 
     public void RecordBugReport() => BugReportsSubmitted++;
 
-    /// <summary>Reads the value of a named stat, for the generic threshold evaluator.</summary>
     public int GetStatValue(AchievementStat stat) =>
         stat switch
         {
