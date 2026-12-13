@@ -21,7 +21,6 @@ COPY ["StackDuel.Infrastructure/StackDuel.Infrastructure.csproj","StackDuel.Infr
 RUN dotnet restore "./StackDuel.Api/StackDuel.Api.csproj"
 COPY . .
 WORKDIR "/src/StackDuel.Api"
-RUN dotnet build "./StackDuel.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 # This stage is used to publish the service project to be copied to the final stage
 FROM build AS publish
