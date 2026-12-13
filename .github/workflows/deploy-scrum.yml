@@ -11,8 +11,8 @@ permissions:
 
 env:
   AZURE_CONTAINER_APP: "ca-sdapi-scrum-centralus-01"
+  AZURE_MIGRATION_JOB: "caj-sdmigrate-scrum-centralus-01"
   AZURE_RESOURCE_GROUP: "rg-sd-scrum-centralus-01"
-  DOTNET_VERSION: "11.0.x"
 
 concurrency:
   group: deploy-scrum
@@ -29,29 +29,46 @@ jobs:
 
   migrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: build
     environment: Scrum
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          sparse-checkout: scripts
+          sparse-checkout-cone-mode: false
 
-      - name: Restore dependencies
-        run: dotnet restore
+      - name: Verify migrator image reference
+        env:
+          MIGRATOR_IMAGE: ${{ needs.build.outputs.migrator-image }}
+        run: |
+          if [[ -z "$MIGRATOR_IMAGE" ]]; then
+            echo "Build produced no migrator image reference. Was it called with container: push?"
+            exit 1
+          fi
+
+      - name: Azure login
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Apply schema, reference, and content scripts
-        run: dotnet run --project StackDuel.Data -- migrate
         env:
-          ASPNETCORE_ENVIRONMENT: Production
-          ConnectionStrings__DefaultConnection: ${{ secrets.DB_CONNECTION_STRING }}
+          MIGRATOR_IMAGE: ${{ needs.build.outputs.migrator-image }}
+          JOB_NAME: ${{ env.AZURE_MIGRATION_JOB }}
+          RESOURCE_GROUP: ${{ env.AZURE_RESOURCE_GROUP }}
+        run: ./scripts/run-migration-job.sh
 
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [build, migrate]
     environment: Scrum
     permissions:
@@ -63,7 +80,7 @@ jobs:
         env:
           IMAGE: ${{ needs.build.outputs.image }}
         run: |
-          if [ -z "$IMAGE" ]; then
+          if [[ -z "$IMAGE" ]]; then
             echo "Build produced no image reference. Was it called with container: push?"
             exit 1
           fi

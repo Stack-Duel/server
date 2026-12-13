@@ -10,7 +10,7 @@ set -euo pipefail
 
 msdeploy_profile=$(grep -o '<publishProfile [^>]*publishMethod="MSDeploy"[^>]*/>' <<<"${AZURE_WEBAPP_PUBLISH_PROFILE}")
 
-if [ -z "${msdeploy_profile}" ]; then
+if [[ -z "${msdeploy_profile}" ]]; then
   echo "Could not find an MSDeploy publish profile in AZURE_WEBAPP_PUBLISH_PROFILE"
   exit 1
 fi
@@ -21,18 +21,23 @@ user_pwd=$(grep -oP 'userPWD="\K[^"]+' <<<"${msdeploy_profile}")
 scm_host="${publish_url%%:*}"
 
 work_dir=$(mktemp -d)
+chmod 700 "${work_dir}"
+trap 'rm -rf "${work_dir}"' EXIT
+
 zip_path="${work_dir}/publish.zip"
+curl_config="${work_dir}/curl.cfg"
+
+umask 077
+printf 'user = %s:%s\n' "${user_name}" "${user_pwd}" >"${curl_config}"
 
 (cd "${PUBLISH_DIR}" && zip -rq "${zip_path}" .)
 
 echo "Deploying ${AZURE_WEBAPP_NAME} from ${PUBLISH_DIR} via ${scm_host}..."
 
 curl -fsS -X POST \
-  -u "${user_name}:${user_pwd}" \
+  --config "${curl_config}" \
   -H "Content-Type: application/zip" \
   --data-binary "@${zip_path}" \
   "https://${scm_host}/api/zipdeploy"
-
-rm -rf "${work_dir}"
 
 echo "Deployment to ${AZURE_WEBAPP_NAME} completed."

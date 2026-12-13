@@ -32,10 +32,4 @@
     <InternalsVisibleTo Include="StackDuel.IntegrationTests" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="Tools\esbuild.exe">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-  </ItemGroup>
 </Project>

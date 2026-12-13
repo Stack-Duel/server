@@ -196,10 +196,6 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<ICodeTemplateStrategy, SQLiteCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategy, JavaCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategy, CppCodeTemplateStrategy>();
-        services.AddSingleton(opts.JsxTranspiler);
-
-        services.AddScoped<IJsxTranspiler, EsbuildJsxTranspiler>();
-        services.AddScoped<ICodeTemplateStrategy, ReactCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategy, VanillaJsCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategyResolver, CodeTemplateStrategyResolver>();
 
