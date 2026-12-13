@@ -51,7 +51,6 @@ public class SubmitGameProblemHandlerTests
             _problemReadRepository.Object,
             _domainEventDispatcher.Object,
             _submissionCreator.Object,
-            new SubmitGameProblemValidator(),
             NullLogger<SubmitGameProblemHandler>.Instance
         );
     }

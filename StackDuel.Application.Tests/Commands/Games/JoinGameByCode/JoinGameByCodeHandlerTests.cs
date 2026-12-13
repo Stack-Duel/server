@@ -21,8 +21,7 @@ public class JoinGameByCodeHandlerTests
 
         _handler = new JoinGameByCodeHandler(
             _gameReadRepository.Object,
-            _gameJoiner.Object,
-            new JoinGameByCodeValidator()
+            _gameJoiner.Object
         );
     }
 

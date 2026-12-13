@@ -12,13 +12,12 @@ using StackDuel.Domain.ProblemValidation.Entities;
 namespace StackDuel.Application.Commands.Problems.SubmitProblemForValidation;
 
 internal sealed class SubmitProblemForValidationHandler(
-    IValidator<SubmitProblemForValidationCommand> validator,
     IProblemRepository problemRepository,
     IProblemValidationJobRepository problemValidationJobRepository,
     IMessagePublisher messagePublisher
-) : AbstractCommandHandler<SubmitProblemForValidationCommand>(validator)
+) : ICommandHandler<SubmitProblemForValidationCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         SubmitProblemForValidationCommand request,
         CancellationToken cancellationToken
     )

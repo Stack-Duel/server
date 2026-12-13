@@ -19,7 +19,6 @@ public class AddProblemSetupHandlerTests
     public AddProblemSetupHandlerTests()
     {
         _handler = new AddProblemSetupHandler(
-            new AddProblemSetupValidator(),
             _problemRepository.Object,
             _executionPipelineRepository.Object,
             _trackLanguagePolicy.Object

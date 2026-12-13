@@ -34,7 +34,6 @@ public class UpsertUserHandlerTests
             .ReturnsAsync(true);
 
         _handler = new UpsertUserHandler(
-            new UpsertUserValidator(),
             new UserFactory(),
             _usernameGenerator.Object,
             _userRepository.Object,

@@ -12,11 +12,10 @@ namespace StackDuel.Application.Commands.Games.CloseLobby;
 internal sealed class CloseLobbyHandler(
     IGameReadRepository gameReadRepository,
     IUnitOfWork unitOfWork,
-    IDomainEventDispatcher domainEventDispatcher,
-    IValidator<CloseLobbyCommand> validator
-) : AbstractCommandHandler<CloseLobbyCommand>(validator)
+    IDomainEventDispatcher domainEventDispatcher
+) : ICommandHandler<CloseLobbyCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         CloseLobbyCommand request,
         CancellationToken cancellationToken
     )

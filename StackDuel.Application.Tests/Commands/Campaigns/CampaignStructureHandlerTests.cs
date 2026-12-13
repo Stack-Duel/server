@@ -50,7 +50,7 @@ internal static class CampaignFixture
 public class AddCampaignModuleHandlerTests
 {
     private static AddCampaignModuleHandler Handler(Mock<ICampaignWriteRepository> repository) =>
-        new(repository.Object, new AddCampaignModuleValidator());
+        new(repository.Object);
 
     [Fact]
     public async Task Handle_ValidCommand_AddsTheModuleAndReturnsItsId()
@@ -113,7 +113,7 @@ public class AddCampaignModuleHandlerTests
 public class AddCampaignUnitHandlerTests
 {
     private static AddCampaignUnitHandler Handler(Mock<ICampaignWriteRepository> repository) =>
-        new(repository.Object, new AddCampaignUnitValidator());
+        new(repository.Object);
 
     private static AddCampaignUnitCommand Command(Guid campaignId, Guid moduleId) =>
         new(campaignId, moduleId, "Unit 1", "Body.", UnitType.Lesson, 10);
@@ -190,7 +190,7 @@ public class AddCampaignUnitHandlerTests
 public class UpdateCampaignModuleHandlerTests
 {
     private static UpdateCampaignModuleHandler Handler(Mock<ICampaignWriteRepository> repository) =>
-        new(repository.Object, new UpdateCampaignModuleValidator());
+        new(repository.Object);
 
     [Fact]
     public async Task Handle_ValidCommand_UpdatesTheModuleAndSaves()
@@ -251,7 +251,7 @@ public class UpdateCampaignModuleHandlerTests
 public class UpdateCampaignUnitHandlerTests
 {
     private static UpdateCampaignUnitHandler Handler(Mock<ICampaignWriteRepository> repository) =>
-        new(repository.Object, new UpdateCampaignUnitValidator());
+        new(repository.Object);
 
     private static UpdateCampaignUnitCommand Command(Guid campaignId, Guid moduleId, Guid unitId) =>
         new(campaignId, moduleId, unitId, "Renamed", "New body.", UnitType.Quiz, 30);
@@ -336,7 +336,7 @@ public class SetCampaignPrerequisitesHandlerTests
     }
 
     private SetCampaignPrerequisitesHandler Handler(Mock<ICampaignWriteRepository> repository) =>
-        new(_readRepository.Object, repository.Object, new SetCampaignPrerequisitesValidator());
+        new(_readRepository.Object, repository.Object);
 
     [Fact]
     public async Task Handle_AllPrerequisitesExist_SetsThemAndSaves()
@@ -440,7 +440,7 @@ public class SetUnitProblemsHandlerTests
     }
 
     private SetUnitProblemsHandler Handler(Mock<ICampaignWriteRepository> repository) =>
-        new(repository.Object, _problemReadRepository.Object, new SetUnitProblemsValidator());
+        new(repository.Object, _problemReadRepository.Object);
 
     [Fact]
     public async Task Handle_AllProblemsExist_SetsThemAndSaves()

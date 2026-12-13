@@ -62,8 +62,7 @@ public class SkipProblemHandlerTests
             _unitOfWork.Object,
             _domainEventDispatcher.Object,
             gameProblemAdvancer,
-            _gameConcurrencyGuard.Object,
-            new SkipProblemValidator()
+            _gameConcurrencyGuard.Object
         );
     }
 

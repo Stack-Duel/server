@@ -22,7 +22,6 @@ public class SubmitFeedbackHandlerTests
         _domainEventDispatcher = new Mock<IDomainEventDispatcher>();
 
         _handler = new SubmitFeedbackHandler(
-            new SubmitFeedbackValidator(),
             new FeedbackSubmissionFactory(),
             _feedbackRepository.Object,
             _domainEventDispatcher.Object

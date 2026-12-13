@@ -30,7 +30,6 @@ public class ForfeitGameHandlerTests
             _gameReadRepository.Object,
             _unitOfWork.Object,
             _gameExpiryCanceller.Object,
-            new ForfeitGameValidator(),
             _domainEventDispatcher.Object
         );
     }

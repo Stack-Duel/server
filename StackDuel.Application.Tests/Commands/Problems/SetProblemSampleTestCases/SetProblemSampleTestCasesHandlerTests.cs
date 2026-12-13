@@ -18,7 +18,6 @@ public class SetProblemSampleTestCasesHandlerTests
     public SetProblemSampleTestCasesHandlerTests()
     {
         _handler = new SetProblemSampleTestCasesHandler(
-            new SetProblemSampleTestCasesValidator(),
             _problemRepository.Object,
             _testSuiteWriteRepository.Object
         );

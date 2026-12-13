@@ -36,8 +36,7 @@ public class StartGameHandlerTests
             _unitOfWork.Object,
             _strategyResolver.Object,
             _gameProblemSequencer.Object,
-            _domainEventDispatcher.Object,
-            new StartGameValidator()
+            _domainEventDispatcher.Object
         );
     }
 

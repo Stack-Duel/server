@@ -26,7 +26,6 @@ public class SetProblemReactionHandlerTests
         _problemReactionWriteRepository = new Mock<IProblemReactionWriteRepository>();
 
         _handler = new SetProblemReactionHandler(
-            new SetProblemReactionValidator(),
             _problemReadRepository.Object,
             _problemReactionReadRepository.Object,
             _problemReactionWriteRepository.Object

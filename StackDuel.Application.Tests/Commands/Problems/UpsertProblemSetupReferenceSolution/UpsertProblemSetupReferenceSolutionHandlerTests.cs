@@ -22,7 +22,6 @@ public class UpsertProblemSetupReferenceSolutionHandlerTests
     public UpsertProblemSetupReferenceSolutionHandlerTests()
     {
         _handler = new UpsertProblemSetupReferenceSolutionHandler(
-            new UpsertProblemSetupReferenceSolutionValidator(),
             _problemRepository.Object,
             _executionPipelineRepository.Object,
             _trackLanguagePolicy.Object

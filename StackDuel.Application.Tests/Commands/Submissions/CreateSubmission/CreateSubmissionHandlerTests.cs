@@ -16,7 +16,7 @@ public class CreateSubmissionHandlerTests
 
     public CreateSubmissionHandlerTests()
     {
-        _handler = new CreateSubmissionHandler(new CreateSubmissionValidator(), _submissionCreator.Object);
+        _handler = new CreateSubmissionHandler(_submissionCreator.Object);
     }
 
     private static CreateSubmissionCommand ValidCommand(

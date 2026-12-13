@@ -7,11 +7,10 @@ using StackDuel.Domain.FeatureFlags.Entities;
 namespace StackDuel.Application.Commands.FeatureFlags.RemoveFeatureFlagGroupOverride;
 
 internal sealed class RemoveFeatureFlagGroupOverrideHandler(
-    IValidator<RemoveFeatureFlagGroupOverrideCommand> validator,
     IFeatureFlagWriteRepository writeRepository
-) : AbstractCommandHandler<RemoveFeatureFlagGroupOverrideCommand>(validator)
+) : ICommandHandler<RemoveFeatureFlagGroupOverrideCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         RemoveFeatureFlagGroupOverrideCommand request,
         CancellationToken cancellationToken
     )

@@ -25,7 +25,6 @@ public class UpdateProblemHandlerTests
     public UpdateProblemHandlerTests()
     {
         _handler = new UpdateProblemHandler(
-            new UpdateProblemValidator(),
             _problemRepository.Object,
             _problemReadRepository.Object,
             _slugService.Object

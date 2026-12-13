@@ -9,11 +9,10 @@ namespace StackDuel.Application.Commands.ProblemPools.AddProblemToPool;
 internal sealed class AddProblemToPoolHandler(
     IProblemPoolRepository problemPoolRepository,
     IUnitOfWork unitOfWork,
-    IProblemReadRepository problemReadRepository,
-    IValidator<AddProblemToPoolCommand> validator
-) : AbstractCommandHandler<AddProblemToPoolCommand>(validator)
+    IProblemReadRepository problemReadRepository
+) : ICommandHandler<AddProblemToPoolCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         AddProblemToPoolCommand request,
         CancellationToken cancellationToken
     )

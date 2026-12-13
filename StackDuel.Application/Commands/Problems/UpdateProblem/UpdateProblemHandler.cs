@@ -11,13 +11,12 @@ using StackDuel.Domain.Problems.ValueObjects;
 namespace StackDuel.Application.Commands.Problems.UpdateProblem;
 
 internal sealed class UpdateProblemHandler(
-    IValidator<UpdateProblemCommand> validator,
     IProblemRepository problemRepository,
     IProblemReadRepository problemReadRepository,
     ISlugService slugService
-) : AbstractCommandHandler<UpdateProblemCommand>(validator)
+) : ICommandHandler<UpdateProblemCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateProblemCommand request,
         CancellationToken cancellationToken
     )

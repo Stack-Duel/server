@@ -21,8 +21,7 @@ public class ReorderProblemPoolHandlerTests
         _unitOfWork = new Mock<IUnitOfWork>();
         _handler = new ReorderProblemPoolHandler(
             _problemPoolRepository.Object,
-            _unitOfWork.Object,
-            new ReorderProblemPoolValidator()
+            _unitOfWork.Object
         );
     }
 

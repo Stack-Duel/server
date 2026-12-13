@@ -11,11 +11,10 @@ internal sealed class CompleteUnitHandler(
     ICampaignReadRepository campaignReadRepository,
     ICampaignProgressReadRepository campaignProgressReadRepository,
     ICampaignEnrollmentWriteRepository campaignEnrollmentWriteRepository,
-    IUnitCompletionWriteRepository unitCompletionWriteRepository,
-    IValidator<CompleteUnitCommand> validator
-) : AbstractCommandHandler<CompleteUnitCommand>(validator)
+    IUnitCompletionWriteRepository unitCompletionWriteRepository
+) : ICommandHandler<CompleteUnitCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         CompleteUnitCommand request,
         CancellationToken cancellationToken
     )

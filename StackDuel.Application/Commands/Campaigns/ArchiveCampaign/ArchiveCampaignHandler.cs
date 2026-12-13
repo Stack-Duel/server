@@ -6,11 +6,10 @@ using StackDuel.Domain.Campaigns.Entities;
 namespace StackDuel.Application.Commands.Campaigns.ArchiveCampaign;
 
 internal sealed class ArchiveCampaignHandler(
-    ICampaignWriteRepository campaignWriteRepository,
-    IValidator<ArchiveCampaignCommand> validator
-) : AbstractCommandHandler<ArchiveCampaignCommand>(validator)
+    ICampaignWriteRepository campaignWriteRepository
+) : ICommandHandler<ArchiveCampaignCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         ArchiveCampaignCommand request,
         CancellationToken cancellationToken
     )

@@ -27,8 +27,7 @@ public class AddProblemsToPoolHandlerTests
         _handler = new AddProblemsToPoolHandler(
             _problemPoolRepository.Object,
             _unitOfWork.Object,
-            _problemReadRepository.Object,
-            new AddProblemsToPoolValidator()
+            _problemReadRepository.Object
         );
     }
 

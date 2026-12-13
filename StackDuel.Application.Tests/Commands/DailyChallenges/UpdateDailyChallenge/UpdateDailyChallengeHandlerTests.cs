@@ -21,8 +21,7 @@ public class UpdateDailyChallengeHandlerTests
         _problemReadRepository = new Mock<IProblemReadRepository>();
         _handler = new UpdateDailyChallengeHandler(
             _dailyChallengeRepository.Object,
-            _problemReadRepository.Object,
-            new UpdateDailyChallengeValidator()
+            _problemReadRepository.Object
         );
     }
 

@@ -29,8 +29,7 @@ public class CreateCampaignHandlerTests
             .Returns(Task.CompletedTask);
         _handler = new CreateCampaignHandler(
             _readRepository.Object,
-            _writeRepository.Object,
-            new CreateCampaignValidator()
+            _writeRepository.Object
         );
     }
 
@@ -187,7 +186,7 @@ public class PublishCampaignHandlerTests
     public PublishCampaignHandlerTests()
     {
         _writeRepository = new Mock<ICampaignWriteRepository>();
-        _handler = new PublishCampaignHandler(_writeRepository.Object, new PublishCampaignValidator());
+        _handler = new PublishCampaignHandler(_writeRepository.Object);
     }
 
     private static Campaign CreateCampaign() => new("slug", "Title", "desc", CampaignDifficulty.Beginner);
@@ -267,7 +266,7 @@ public class ArchiveCampaignHandlerTests
     public ArchiveCampaignHandlerTests()
     {
         _writeRepository = new Mock<ICampaignWriteRepository>();
-        _handler = new ArchiveCampaignHandler(_writeRepository.Object, new ArchiveCampaignValidator());
+        _handler = new ArchiveCampaignHandler(_writeRepository.Object);
     }
 
     private static Campaign CreateCampaign() => new("slug", "Title", "desc", CampaignDifficulty.Beginner);
@@ -344,7 +343,7 @@ public class UpdateCampaignDetailsHandlerTests
     public UpdateCampaignDetailsHandlerTests()
     {
         _writeRepository = new Mock<ICampaignWriteRepository>();
-        _handler = new UpdateCampaignDetailsHandler(_writeRepository.Object, new UpdateCampaignDetailsValidator());
+        _handler = new UpdateCampaignDetailsHandler(_writeRepository.Object);
     }
 
     private static Campaign CreateCampaign() => new("slug", "Title", "desc", CampaignDifficulty.Beginner);

@@ -41,7 +41,6 @@ public class CreateDraftProblemHandlerTests
             .ReturnsAsync(false);
 
         _handler = new CreateDraftProblemHandler(
-            new CreateDraftProblemValidator(),
             _trackReadRepository.Object,
             _problemRepository.Object,
             _slugService.Object,

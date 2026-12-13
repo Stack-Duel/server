@@ -28,8 +28,7 @@ public class LeaveGameHandlerTests
         _handler = new LeaveGameHandler(
             _gameReadRepository.Object,
             _unitOfWork.Object,
-            _domainEventDispatcher.Object,
-            new LeaveGameValidator()
+            _domainEventDispatcher.Object
         );
     }
 

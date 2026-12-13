@@ -8,11 +8,10 @@ namespace StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge;
 
 internal sealed class UpdateDailyChallengeHandler(
     IDailyChallengeRepository dailyChallengeRepository,
-    IProblemReadRepository problemReadRepository,
-    IValidator<UpdateDailyChallengeCommand> validator
-) : AbstractCommandHandler<UpdateDailyChallengeCommand>(validator)
+    IProblemReadRepository problemReadRepository
+) : ICommandHandler<UpdateDailyChallengeCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateDailyChallengeCommand request,
         CancellationToken cancellationToken
     )

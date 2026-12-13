@@ -9,13 +9,12 @@ using StackDuel.Domain.Problems.Enums;
 namespace StackDuel.Application.Commands.Problems.AddProblemSetup;
 
 internal sealed class AddProblemSetupHandler(
-    IValidator<AddProblemSetupCommand> validator,
     IProblemRepository problemRepository,
     IExecutionPipelineRepository executionPipelineRepository,
     IProblemTrackLanguagePolicy trackLanguagePolicy
-) : AbstractCommandHandler<AddProblemSetupCommand, Guid>(validator)
+) : ICommandHandler<AddProblemSetupCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         AddProblemSetupCommand request,
         CancellationToken cancellationToken
     )

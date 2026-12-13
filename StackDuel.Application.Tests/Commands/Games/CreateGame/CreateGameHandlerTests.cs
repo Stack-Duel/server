@@ -43,8 +43,7 @@ public class CreateGameHandlerTests
             _trackReadRepository.Object,
             _languageReadRepository.Object,
             _userContext,
-            _domainEventDispatcher.Object,
-            new CreateGameValidator()
+            _domainEventDispatcher.Object
         );
     }
 

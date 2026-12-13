@@ -19,7 +19,7 @@ public class DeleteProblemHandlerTests
 
     public DeleteProblemHandlerTests()
     {
-        _handler = new DeleteProblemHandler(new DeleteProblemValidator(), _problemRepository.Object);
+        _handler = new DeleteProblemHandler(_problemRepository.Object);
     }
 
     private static Problem CreateProblem() =>

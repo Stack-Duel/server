@@ -63,7 +63,6 @@ public class UploadUserAvatarHandlerTests
             );
 
         _handler = new UploadUserAvatarHandler(
-            new UploadUserAvatarValidator(),
             _userRepository.Object,
             _userAvatarRepository.Object,
             _avatarBlobStorage.Object,

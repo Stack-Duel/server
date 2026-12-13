@@ -15,11 +15,10 @@ internal sealed class StartGameHandler(
     IUnitOfWork unitOfWork,
     IProblemSelectionStrategyResolver problemSelectionStrategyResolver,
     IGameProblemSequencer gameProblemSequencer,
-    IDomainEventDispatcher domainEventDispatcher,
-    IValidator<StartGameCommand> validator
-) : AbstractCommandHandler<StartGameCommand>(validator)
+    IDomainEventDispatcher domainEventDispatcher
+) : ICommandHandler<StartGameCommand>
 {
-    protected override async Task<Result> HandleValidated(StartGameCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(StartGameCommand request, CancellationToken cancellationToken)
     {
         Game? game = await gameReadRepository.FindGameByIdAsync(request.GameId, cancellationToken);
 

@@ -14,7 +14,7 @@ public class JoinGameHandlerTests
 
     public JoinGameHandlerTests()
     {
-        _handler = new JoinGameHandler(_gameJoiner.Object, new JoinGameValidator());
+        _handler = new JoinGameHandler(_gameJoiner.Object);
     }
 
     [Fact]

@@ -24,8 +24,7 @@ public class EnrollInCampaignHandlerTests
         _handler = new EnrollInCampaignHandler(
             _campaignReadRepository.Object,
             _progressReadRepository.Object,
-            _enrollmentWriteRepository.Object,
-            new EnrollInCampaignValidator()
+            _enrollmentWriteRepository.Object
         );
     }
 
@@ -157,8 +156,7 @@ public class CompleteUnitHandlerTests
             _campaignReadRepository.Object,
             _progressReadRepository.Object,
             _enrollmentWriteRepository.Object,
-            _unitCompletionWriteRepository.Object,
-            new CompleteUnitValidator()
+            _unitCompletionWriteRepository.Object
         );
     }
 

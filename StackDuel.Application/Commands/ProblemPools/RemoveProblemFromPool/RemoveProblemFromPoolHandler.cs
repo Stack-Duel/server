@@ -8,11 +8,10 @@ namespace StackDuel.Application.Commands.ProblemPools.RemoveProblemFromPool;
 
 internal sealed class RemoveProblemFromPoolHandler(
     IProblemPoolRepository problemPoolRepository,
-    IUnitOfWork unitOfWork,
-    IValidator<RemoveProblemFromPoolCommand> validator
-) : AbstractCommandHandler<RemoveProblemFromPoolCommand>(validator)
+    IUnitOfWork unitOfWork
+) : ICommandHandler<RemoveProblemFromPoolCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         RemoveProblemFromPoolCommand request,
         CancellationToken cancellationToken
     )

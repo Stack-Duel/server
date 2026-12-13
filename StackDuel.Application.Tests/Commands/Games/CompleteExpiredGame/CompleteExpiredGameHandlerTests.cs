@@ -30,7 +30,6 @@ public class CompleteExpiredGameHandlerTests
         _handler = new CompleteExpiredGameHandler(
             _gameReadRepository.Object,
             _unitOfWork.Object,
-            new CompleteExpiredGameValidator(),
             _domainEventDispatcher.Object,
             NullLogger<CompleteExpiredGameHandler>.Instance
         );

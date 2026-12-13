@@ -31,7 +31,6 @@ public class UpdateUserGroupsHandlerTests
         _domainEventDispatcher = new Mock<IDomainEventDispatcher>();
         _userContext = new UserContext();
         _handler = new UpdateUserGroupsHandler(
-            new UpdateUserGroupsValidator(),
             _userRepository.Object,
             _groupRepository.Object,
             _domainEventDispatcher.Object,

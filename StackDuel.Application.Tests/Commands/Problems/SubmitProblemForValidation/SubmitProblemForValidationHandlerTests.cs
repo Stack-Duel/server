@@ -28,7 +28,6 @@ public class SubmitProblemForValidationHandlerTests
     public SubmitProblemForValidationHandlerTests()
     {
         _handler = new SubmitProblemForValidationHandler(
-            new SubmitProblemForValidationValidator(),
             _problemRepository.Object,
             _problemValidationJobRepository.Object,
             _messagePublisher.Object

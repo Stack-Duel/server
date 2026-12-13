@@ -27,8 +27,7 @@ public class CloseLobbyHandlerTests
         _handler = new CloseLobbyHandler(
             _gameReadRepository.Object,
             _unitOfWork.Object,
-            _domainEventDispatcher.Object,
-            new CloseLobbyValidator()
+            _domainEventDispatcher.Object
         );
     }
 

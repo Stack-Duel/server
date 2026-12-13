@@ -10,13 +10,12 @@ using StackDuel.Domain.SeedWork;
 namespace StackDuel.Application.Commands.Feedback.SubmitFeedback;
 
 internal sealed class SubmitFeedbackHandler(
-    IValidator<SubmitFeedbackCommand> validator,
     IAggregateFactory<FeedbackSubmission, CreateFeedbackSubmissionParams> feedbackFactory,
     IFeedbackWriteRepository feedbackRepository,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<SubmitFeedbackCommand, Guid>(validator)
+) : ICommandHandler<SubmitFeedbackCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         SubmitFeedbackCommand request,
         CancellationToken cancellationToken
     )

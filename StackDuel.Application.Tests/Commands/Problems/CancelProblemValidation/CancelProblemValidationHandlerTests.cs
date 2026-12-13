@@ -34,7 +34,6 @@ public class CancelProblemValidationHandlerTests
             .Returns((Guid _, Func<CancellationToken, Task<Result>> action, CancellationToken ct) => action(ct));
 
         _handler = new CancelProblemValidationHandler(
-            new CancelProblemValidationValidator(),
             _problemRepository.Object,
             _jobRepository.Object,
             _concurrencyGuard.Object
