@@ -70,9 +70,14 @@ dotnet run --project StackDuel.Data -- migrate          # schema + reference
 dotnet run --project StackDuel.Data -- migrate --dry-run
 dotnet run --project StackDuel.Data -- status           # applied/pending per group
 dotnet run --project StackDuel.Data -- seed --dev
+dotnet run --project StackDuel.Data -- new-script schema AddUserAchievementStats
 dotnet run --project StackDuel.Data -- reset --force    # drop every table, then migrate (local only)
 dotnet run --project StackDuel.Data -- grant-admin <username>
 ```
+
+`new-script <group> <name>` creates an empty script in that group's folder using the next
+`YYYYMMDDNNNN_Name.sql` filename for today's date. The group must be one of `schema`, `reference`,
+`dev`, or `e2e`; run it from the repository root or `StackDuel.Data` directory.
 
 The connection string is taken from `--connection`, else `ConnectionStrings__DefaultConnection`,
 else user secrets. The CLI shares the API user-secrets id, so

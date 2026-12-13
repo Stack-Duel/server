@@ -17,6 +17,7 @@ internal static class DataCli
             BaselineCommand.Create(),
             ResetCommand.Create(),
             GrantAdminCommand.Create(),
+            NewScriptCommand.Create(),
         };
 
         InvocationConfiguration configuration = new() { EnableDefaultExceptionHandler = false };
