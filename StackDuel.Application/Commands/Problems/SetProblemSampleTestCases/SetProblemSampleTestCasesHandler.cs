@@ -9,12 +9,11 @@ using StackDuel.Domain.TestSuites.ValueObjects;
 namespace StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
 
 internal sealed class SetProblemSampleTestCasesHandler(
-    IValidator<SetProblemSampleTestCasesCommand> validator,
     IProblemRepository problemRepository,
     ITestSuiteWriteRepository testSuiteWriteRepository
-) : AbstractCommandHandler<SetProblemSampleTestCasesCommand>(validator)
+) : ICommandHandler<SetProblemSampleTestCasesCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         SetProblemSampleTestCasesCommand request,
         CancellationToken cancellationToken
     )

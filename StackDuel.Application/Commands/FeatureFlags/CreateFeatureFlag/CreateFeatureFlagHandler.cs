@@ -7,11 +7,10 @@ using StackDuel.Domain.FeatureFlags.ValueObjects;
 namespace StackDuel.Application.Commands.FeatureFlags.CreateFeatureFlag;
 
 internal sealed class CreateFeatureFlagHandler(
-    IValidator<CreateFeatureFlagCommand> validator,
     IFeatureFlagWriteRepository writeRepository
-) : AbstractCommandHandler<CreateFeatureFlagCommand, Guid>(validator)
+) : ICommandHandler<CreateFeatureFlagCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         CreateFeatureFlagCommand request,
         CancellationToken cancellationToken
     )

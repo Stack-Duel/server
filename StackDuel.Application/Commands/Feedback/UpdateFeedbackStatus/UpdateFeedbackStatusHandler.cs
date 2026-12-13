@@ -6,11 +6,10 @@ using StackDuel.Domain.Feedback.Entities;
 namespace StackDuel.Application.Commands.Feedback.UpdateFeedbackStatus;
 
 internal sealed class UpdateFeedbackStatusHandler(
-    IValidator<UpdateFeedbackStatusCommand> validator,
     IFeedbackWriteRepository feedbackRepository
-) : AbstractCommandHandler<UpdateFeedbackStatusCommand>(validator)
+) : ICommandHandler<UpdateFeedbackStatusCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateFeedbackStatusCommand request,
         CancellationToken cancellationToken
     )

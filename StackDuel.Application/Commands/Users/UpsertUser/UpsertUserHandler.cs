@@ -12,14 +12,13 @@ using StackDuel.Domain.Users.ValueObjects;
 namespace StackDuel.Application.Commands.Users.UpsertUser;
 
 internal sealed partial class UpsertUserHandler(
-    IValidator<UpsertUserCommand> validator,
     IAggregateFactory<User, CreateUserParams> userFactory,
     IUsernameGeneratorService usernameGenerator,
     IUserWriteRepository userRepository,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<UpsertUserCommand>(validator)
+) : ICommandHandler<UpsertUserCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpsertUserCommand request,
         CancellationToken cancellationToken
     )

@@ -14,11 +14,10 @@ internal sealed class ForfeitGameHandler(
     IGameReadRepository gameReadRepository,
     IUnitOfWork unitOfWork,
     IGameExpiryCanceller gameExpiryCanceller,
-    IValidator<ForfeitGameCommand> validator,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<ForfeitGameCommand>(validator)
+) : ICommandHandler<ForfeitGameCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         ForfeitGameCommand request,
         CancellationToken cancellationToken
     )

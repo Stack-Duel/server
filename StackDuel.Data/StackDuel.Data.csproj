@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <PackageReference Include="dbup-postgresql" />
+    <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Npgsql" />
   </ItemGroup>
 </Project>

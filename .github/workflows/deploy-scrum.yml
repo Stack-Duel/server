@@ -26,32 +26,37 @@ jobs:
       packages: write
     with:
       container: push
+      upload-migration-artifacts: true
 
   migrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: build
     environment: Scrum
+    permissions:
+      contents: read
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore dependencies
-        run: dotnet restore
+      - name: Download the Data CLI artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: data-cli
+          path: ./data-cli
 
       - name: Apply schema, reference, and content scripts
-        run: dotnet run --project StackDuel.Data -- migrate
+        run: dotnet ./data-cli/stackduel-data.dll migrate
         env:
           ASPNETCORE_ENVIRONMENT: Production
           ConnectionStrings__DefaultConnection: ${{ secrets.DB_CONNECTION_STRING }}
 
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [build, migrate]
     environment: Scrum
     permissions:
@@ -63,7 +68,7 @@ jobs:
         env:
           IMAGE: ${{ needs.build.outputs.image }}
         run: |
-          if [ -z "$IMAGE" ]; then
+          if [[ -z "$IMAGE" ]]; then
             echo "Build produced no image reference. Was it called with container: push?"
             exit 1
           fi

@@ -18,7 +18,6 @@ public class SetProblemGenerationParametersHandlerTests
     public SetProblemGenerationParametersHandlerTests()
     {
         _handler = new SetProblemGenerationParametersHandler(
-            new SetProblemGenerationParametersValidator(),
             _problemRepository.Object
         );
     }

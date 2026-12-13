@@ -6,11 +6,10 @@ using StackDuel.Domain.Problems.RequiredLanguages.Entities;
 namespace StackDuel.Application.Commands.Problems.RequiredLanguages.AddRequiredProblemLanguage;
 
 internal sealed class AddRequiredProblemLanguageHandler(
-    IValidator<AddRequiredProblemLanguageCommand> validator,
     IRequiredProblemLanguageRepository repository
-) : AbstractCommandHandler<AddRequiredProblemLanguageCommand, Guid>(validator)
+) : ICommandHandler<AddRequiredProblemLanguageCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         AddRequiredProblemLanguageCommand request,
         CancellationToken cancellationToken
     )

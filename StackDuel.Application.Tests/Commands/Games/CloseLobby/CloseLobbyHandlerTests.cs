@@ -27,8 +27,7 @@ public class CloseLobbyHandlerTests
         _handler = new CloseLobbyHandler(
             _gameReadRepository.Object,
             _unitOfWork.Object,
-            _domainEventDispatcher.Object,
-            new CloseLobbyValidator()
+            _domainEventDispatcher.Object
         );
     }
 
@@ -44,7 +43,11 @@ public class CloseLobbyHandlerTests
     {
         var command = new CloseLobbyCommand(Guid.Empty, Guid.NewGuid());
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new CloseLobbyValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameReadRepository.Verify(

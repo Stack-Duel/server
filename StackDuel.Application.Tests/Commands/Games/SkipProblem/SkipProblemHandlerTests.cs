@@ -62,8 +62,7 @@ public class SkipProblemHandlerTests
             _unitOfWork.Object,
             _domainEventDispatcher.Object,
             gameProblemAdvancer,
-            _gameConcurrencyGuard.Object,
-            new SkipProblemValidator()
+            _gameConcurrencyGuard.Object
         );
     }
 
@@ -81,7 +80,11 @@ public class SkipProblemHandlerTests
     {
         var command = new SkipProblemCommand(Guid.Empty, Guid.Empty, Guid.Empty);
 
-        Result<SkipProblemResultDto> result = await _handler.Handle(command, CancellationToken.None);
+        Result<SkipProblemResultDto> result = await ValidationTestHelper.Handle(
+            command,
+            new SkipProblemValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
     }

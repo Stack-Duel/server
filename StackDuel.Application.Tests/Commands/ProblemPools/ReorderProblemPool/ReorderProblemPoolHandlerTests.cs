@@ -21,8 +21,7 @@ public class ReorderProblemPoolHandlerTests
         _unitOfWork = new Mock<IUnitOfWork>();
         _handler = new ReorderProblemPoolHandler(
             _problemPoolRepository.Object,
-            _unitOfWork.Object,
-            new ReorderProblemPoolValidator()
+            _unitOfWork.Object
         );
     }
 
@@ -43,7 +42,11 @@ public class ReorderProblemPoolHandlerTests
     public async Task Handle_EmptyProblemIds_ReturnsInvalid()
     {
         var command = new ReorderProblemPoolCommand("pool", []);
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new ReorderProblemPoolValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
     }

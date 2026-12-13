@@ -10,11 +10,10 @@ namespace StackDuel.Application.Commands.Campaigns.EnrollInCampaign;
 internal sealed class EnrollInCampaignHandler(
     ICampaignReadRepository campaignReadRepository,
     ICampaignProgressReadRepository campaignProgressReadRepository,
-    ICampaignEnrollmentWriteRepository campaignEnrollmentWriteRepository,
-    IValidator<EnrollInCampaignCommand> validator
-) : AbstractCommandHandler<EnrollInCampaignCommand, Guid>(validator)
+    ICampaignEnrollmentWriteRepository campaignEnrollmentWriteRepository
+) : ICommandHandler<EnrollInCampaignCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         EnrollInCampaignCommand request,
         CancellationToken cancellationToken
     )

@@ -8,13 +8,12 @@ using StackDuel.Domain.Users.Events;
 namespace StackDuel.Application.Commands.Users.SelectUserAvatar;
 
 internal sealed class SelectUserAvatarHandler(
-    IValidator<SelectUserAvatarCommand> validator,
     IUserWriteRepository userRepository,
     IUserAvatarWriteRepository userAvatarRepository,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<SelectUserAvatarCommand>(validator)
+) : ICommandHandler<SelectUserAvatarCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         SelectUserAvatarCommand request,
         CancellationToken cancellationToken
     )

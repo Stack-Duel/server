@@ -14,6 +14,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseApiCors();
 app.UseGlobalExceptionHandler();
 

@@ -6,11 +6,10 @@ using StackDuel.Domain.Problems.Entities;
 namespace StackDuel.Application.Commands.Problems.RemoveProblemSetup;
 
 internal sealed class RemoveProblemSetupHandler(
-    IValidator<RemoveProblemSetupCommand> validator,
     IProblemRepository problemRepository
-) : AbstractCommandHandler<RemoveProblemSetupCommand>(validator)
+) : ICommandHandler<RemoveProblemSetupCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         RemoveProblemSetupCommand request,
         CancellationToken cancellationToken
     )

@@ -14,7 +14,7 @@ public class RemoveProblemSetupHandlerTests
 
     public RemoveProblemSetupHandlerTests()
     {
-        _handler = new RemoveProblemSetupHandler(new RemoveProblemSetupValidator(), _problemRepository.Object);
+        _handler = new RemoveProblemSetupHandler(_problemRepository.Object);
     }
 
     private static Problem CreateProblem() =>

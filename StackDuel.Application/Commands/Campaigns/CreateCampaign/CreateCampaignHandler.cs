@@ -9,11 +9,10 @@ namespace StackDuel.Application.Commands.Campaigns.CreateCampaign;
 
 internal sealed class CreateCampaignHandler(
     ICampaignReadRepository campaignReadRepository,
-    ICampaignWriteRepository campaignWriteRepository,
-    IValidator<CreateCampaignCommand> validator
-) : AbstractCommandHandler<CreateCampaignCommand, Guid>(validator)
+    ICampaignWriteRepository campaignWriteRepository
+) : ICommandHandler<CreateCampaignCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         CreateCampaignCommand request,
         CancellationToken cancellationToken
     )

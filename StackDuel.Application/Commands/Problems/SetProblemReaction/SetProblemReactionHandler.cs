@@ -8,13 +8,12 @@ using StackDuel.Domain.Problems.Entities;
 namespace StackDuel.Application.Commands.Problems.SetProblemReaction;
 
 internal sealed class SetProblemReactionHandler(
-    IValidator<SetProblemReactionCommand> validator,
     IProblemReadRepository problemReadRepository,
     IProblemReactionReadRepository problemReactionReadRepository,
     IProblemReactionWriteRepository problemReactionWriteRepository
-) : AbstractCommandHandler<SetProblemReactionCommand, ProblemReactionSummaryDto>(validator)
+) : ICommandHandler<SetProblemReactionCommand, ProblemReactionSummaryDto>
 {
-    protected override async Task<Result<ProblemReactionSummaryDto>> HandleValidated(
+    public async Task<Result<ProblemReactionSummaryDto>> Handle(
         SetProblemReactionCommand request,
         CancellationToken cancellationToken
     )
