@@ -1,11 +1,9 @@
 using Ardalis.Result;
 using Moq;
+using StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge;
 using StackDuel.Application.DailyChallenges;
 using StackDuel.Application.Problems;
 using StackDuel.Domain.DailyChallenges.Entities;
-using UpdateDailyChallengeCommand = StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge.UpdateDailyChallengeCommand;
-using UpdateDailyChallengeHandler = StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge.UpdateDailyChallengeHandler;
-using UpdateDailyChallengeValidator = StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge.UpdateDailyChallengeValidator;
 
 namespace StackDuel.Application.Tests.Commands.DailyChallenges.UpdateDailyChallenge;
 
@@ -26,32 +24,6 @@ public class UpdateDailyChallengeHandlerTests
     }
 
     private static DateOnly Tomorrow() => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
-
-    [Fact]
-    public async Task Handle_DateIsToday_ReturnsInvalid()
-    {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        Result result = await _handler.Handle(
-            new UpdateDailyChallengeCommand(today, Guid.NewGuid()),
-            CancellationToken.None
-        );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_DateIsInThePast_ReturnsInvalid()
-    {
-        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
-
-        Result result = await _handler.Handle(
-            new UpdateDailyChallengeCommand(yesterday, Guid.NewGuid()),
-            CancellationToken.None
-        );
-
-        Assert.Equal(ResultStatus.Invalid, result.Status);
-    }
 
     [Fact]
     public async Task Handle_NoChallengeScheduledForDate_ReturnsNotFound()

@@ -9,7 +9,7 @@ public class ExecutionPipelineTests
     private static ExecutionPipeline NewPipeline() => new("Judge0");
 
     private static ExecutionPipelineStep AddStep(ExecutionPipeline pipeline, int stepOrder, string name = "step") =>
-        pipeline.AddStep(ExecutionPipelineStepType.Judge0, stepOrder, 3, 30, isPolling: false, name);
+        pipeline.AddStep(ExecutionPipelineStepType.Judge0Poll, stepOrder, 3, 30, isPolling: false, name);
 
     [Fact]
     public void Constructor_SetsNameAndDescription()
@@ -103,7 +103,7 @@ public class ExecutionPipelineStepTests
 {
     private static ExecutionPipelineStep Step(int maxAttempts = 3, int timeoutSeconds = 30, string name = "submit") =>
         new ExecutionPipeline("Judge0").AddStep(
-            ExecutionPipelineStepType.Judge0,
+            ExecutionPipelineStepType.Judge0Poll,
             1,
             maxAttempts,
             timeoutSeconds,
@@ -116,7 +116,7 @@ public class ExecutionPipelineStepTests
     {
         ExecutionPipelineStep step = Step();
 
-        Assert.Equal(ExecutionPipelineStepType.Judge0, step.StepType);
+        Assert.Equal(ExecutionPipelineStepType.Judge0Poll, step.StepType);
         Assert.Equal(1, step.StepOrder);
         Assert.Equal(3, step.MaxAttempts);
         Assert.Equal(30, step.TimeoutSeconds);

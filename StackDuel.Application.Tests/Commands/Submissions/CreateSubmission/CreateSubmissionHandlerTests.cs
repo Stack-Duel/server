@@ -74,7 +74,11 @@ public class CreateSubmissionHandlerTests
     {
         CreateSubmissionCommand command = ValidCommand() with { Code = "" };
 
-        Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
+        Result<Guid> result = await ValidationTestHelper.Handle(
+            command,
+            new CreateSubmissionValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _submissionCreator.Verify(

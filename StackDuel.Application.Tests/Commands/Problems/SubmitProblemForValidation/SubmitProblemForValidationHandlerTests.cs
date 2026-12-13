@@ -85,8 +85,15 @@ public class SubmitProblemForValidationHandlerTests
     private void GivenProblem(Guid problemId, Problem? problem) =>
         _problemRepository.Setup(x => x.FindByIdAsync(problemId, It.IsAny<CancellationToken>())).ReturnsAsync(problem);
 
-    private Task<Result> Handle(Guid problemId) =>
-        _handler.Handle(new SubmitProblemForValidationCommand(problemId), CancellationToken.None);
+    private Task<Result> Handle(Guid problemId)
+    {
+        var command = new SubmitProblemForValidationCommand(problemId);
+        return ValidationTestHelper.Handle(
+            command,
+            new SubmitProblemForValidationValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
+    }
 
     private static IReadOnlyList<string> ErrorMessages(Result result) =>
         [.. result.ValidationErrors.Select(error => error.ErrorMessage)];

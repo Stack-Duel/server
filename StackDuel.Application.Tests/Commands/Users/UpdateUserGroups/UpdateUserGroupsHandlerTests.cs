@@ -240,7 +240,11 @@ public class UpdateUserGroupsHandlerTests
     {
         var command = new UpdateUserGroupsCommand(Guid.Empty, [Guid.NewGuid()]);
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new UpdateUserGroupsValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _userRepository.Verify(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);

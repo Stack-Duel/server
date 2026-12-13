@@ -37,7 +37,11 @@ public class LeaveGameHandlerTests
     {
         var command = new LeaveGameCommand(Guid.Empty, Guid.NewGuid());
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new LeaveGameValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameReadRepository.Verify(

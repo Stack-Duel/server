@@ -68,18 +68,20 @@ public class UpsertProblemSetupReferenceSolutionHandlerTests
         string? functionName = "solve",
         string? referenceSolution = null,
         Guid? requestedByUserId = null
-    ) =>
-        _handler.Handle(
-            new UpsertProblemSetupReferenceSolutionCommand(
-                problem.Id,
-                languageVersionId,
-                starterCode ?? StarterCode,
-                functionName,
-                referenceSolution ?? ReferenceSolution,
-                requestedByUserId
-            ),
-            default
+    )
+    {
+        var command = new UpsertProblemSetupReferenceSolutionCommand(
+            problem.Id,
+            languageVersionId,
+            starterCode ?? StarterCode,
+            functionName,
+            referenceSolution ?? ReferenceSolution,
+            requestedByUserId
         );
+        return ValidationTestHelper.Handle(command, new UpsertProblemSetupReferenceSolutionValidator(), () =>
+            _handler.Handle(command, default)
+        );
+    }
 
     [Fact]
     public async Task MissingProblem_ReturnsNotFound()

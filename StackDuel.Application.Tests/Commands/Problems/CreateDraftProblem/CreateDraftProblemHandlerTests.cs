@@ -150,7 +150,12 @@ public class CreateDraftProblemHandlerTests
     [Fact]
     public async Task Handle_InvalidCommand_ReturnsInvalidAndDoesNotTouchRepository()
     {
-        Result<Guid> result = await _handler.Handle(ValidCommand(Guid.NewGuid(), tags: []), CancellationToken.None);
+        CreateDraftProblemCommand command = ValidCommand(Guid.NewGuid(), tags: []);
+        Result<Guid> result = await ValidationTestHelper.Handle(
+            command,
+            new CreateDraftProblemValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _trackReadRepository.Verify(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);

@@ -40,7 +40,11 @@ public class CompleteExpiredGameHandlerTests
     {
         var command = new CompleteExpiredGameCommand(Guid.NewGuid(), DateTime.UtcNow, -1);
 
-        Result<CompleteExpiredGameResult> result = await _handler.Handle(command, CancellationToken.None);
+        Result<CompleteExpiredGameResult> result = await ValidationTestHelper.Handle(
+            command,
+            new CompleteExpiredGameValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
     }

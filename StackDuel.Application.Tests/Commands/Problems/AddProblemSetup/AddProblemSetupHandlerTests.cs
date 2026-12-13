@@ -58,8 +58,15 @@ public class AddProblemSetupHandlerTests
         return resolved;
     }
 
-    private Task<Result<Guid>> AddAsync(Problem problem, Guid languageVersionId, Guid? requestedByUserId = null) =>
-        _handler.Handle(new AddProblemSetupCommand(problem.Id, languageVersionId, requestedByUserId), default);
+    private Task<Result<Guid>> AddAsync(Problem problem, Guid languageVersionId, Guid? requestedByUserId = null)
+    {
+        var command = new AddProblemSetupCommand(problem.Id, languageVersionId, requestedByUserId);
+        return ValidationTestHelper.Handle(
+            command,
+            new AddProblemSetupValidator(),
+            () => _handler.Handle(command, default)
+        );
+    }
 
     [Fact]
     public async Task MissingProblem_ReturnsNotFound()

@@ -39,7 +39,11 @@ public class ForfeitGameHandlerTests
     {
         var command = new ForfeitGameCommand(Guid.Empty, Guid.Empty);
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new ForfeitGameValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
     }

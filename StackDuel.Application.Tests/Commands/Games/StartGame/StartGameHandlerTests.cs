@@ -48,7 +48,11 @@ public class StartGameHandlerTests
     {
         var command = new StartGameCommand(Guid.Empty, Guid.NewGuid());
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new StartGameValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameReadRepository.Verify(

@@ -57,7 +57,11 @@ public class SubmitFeedbackHandlerTests
     {
         var command = ValidCommand() with { Message = "" };
 
-        await _handler.Handle(command, CancellationToken.None);
+        await ValidationTestHelper.Handle(
+            command,
+            new SubmitFeedbackValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         _feedbackRepository.Verify(
             r => r.AddAsync(It.IsAny<FeedbackSubmission>(), It.IsAny<CancellationToken>()),

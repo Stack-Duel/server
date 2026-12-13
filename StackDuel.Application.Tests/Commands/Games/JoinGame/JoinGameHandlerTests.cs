@@ -22,7 +22,11 @@ public class JoinGameHandlerTests
     {
         var command = new JoinGameCommand(Guid.Empty, Guid.NewGuid());
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new JoinGameValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameJoiner.Verify(
