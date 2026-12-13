@@ -7,6 +7,7 @@ namespace StackDuel.Application.Queries.Users.GetUserGameStats;
 
 internal sealed class GetUserGameStatsHandler(
     IUserReadRepository userReadRepository,
+    IUserStatsReadRepository userStatsReadRepository,
     IGameReadRepository gameReadRepository
 ) : IQueryHandler<GetUserGameStatsQuery, UserGameStatsDto>
 {
@@ -26,12 +27,13 @@ internal sealed class GetUserGameStatsHandler(
         if (!showPrivateSections)
             return Result.Success(new UserGameStatsDto(profile.Id, profile.Username, isOwnProfile, null));
 
+        UserStatsDto stats = await userStatsReadRepository.FindByUserIdAsync(profile.Id, cancellationToken);
         GameModeStatsResult statsResult = await GameModeStatsBuilder.BuildAsync(
             gameReadRepository,
             profile.Id,
             cancellationToken
         );
 
-        return Result.Success(new UserGameStatsDto(profile.Id, profile.Username, isOwnProfile, statsResult.Stats));
+        return Result.Success(new UserGameStatsDto(profile.Id, profile.Username, isOwnProfile, statsResult.Stats, stats));
     }
 }

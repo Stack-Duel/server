@@ -382,6 +382,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IProblemValidationJobRepository, ProblemValidationJobRepository>();
         services.AddScoped<IProblemValidationJobReadRepository, ProblemValidationJobReadRepository>();
         services.AddScoped<IUserReadRepository, UserReadRepository>();
+        services.AddScoped<IUserStatsReadRepository, UserStatsReadRepository>();
         services.AddScoped<IUserWriteRepository, UserWriteRepository>();
         services.AddScoped<IUserAvatarWriteRepository, UserAvatarWriteRepository>();
         services.AddScoped<ITrackReadRepository, TrackReadRepository>();

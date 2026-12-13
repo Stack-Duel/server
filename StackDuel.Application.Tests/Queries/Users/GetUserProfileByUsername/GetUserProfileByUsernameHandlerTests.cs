@@ -13,6 +13,7 @@ namespace StackDuel.Application.Tests.Queries.Users.GetUserProfileByUsername;
 public class GetUserProfileByUsernameHandlerTests
 {
     private Mock<IUserReadRepository> _userReadRepository = null!;
+    private Mock<IUserStatsReadRepository> _userStatsReadRepository = null!;
     private Mock<IGameReadRepository> _gameReadRepository = null!;
     private Mock<ISubmissionReadRepository> _submissionReadRepository = null!;
     private GetUserProfileByUsernameHandler _handler = null!;
@@ -20,15 +21,20 @@ public class GetUserProfileByUsernameHandlerTests
     public GetUserProfileByUsernameHandlerTests()
     {
         _userReadRepository = new Mock<IUserReadRepository>();
+        _userStatsReadRepository = new Mock<IUserStatsReadRepository>();
         _gameReadRepository = new Mock<IGameReadRepository>();
         _submissionReadRepository = new Mock<ISubmissionReadRepository>();
 
         _handler = new GetUserProfileByUsernameHandler(
             _userReadRepository.Object,
+            _userStatsReadRepository.Object,
             _gameReadRepository.Object,
             _submissionReadRepository.Object
         );
 
+        _userStatsReadRepository
+            .Setup(x => x.FindByUserIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UserStatsDto.Empty);
         _gameReadRepository
             .Setup(x => x.GetActiveGameModesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<GameMode>)[]);
@@ -168,6 +174,27 @@ public class GetUserProfileByUsernameHandlerTests
         Assert.Equal(3, calendar[0].Count);
         Assert.Equal(today.AddMonths(-12), result.Value.SubmissionCalendarRangeStart);
         Assert.Equal(today, result.Value.SubmissionCalendarRangeEnd);
+    }
+
+    [Fact]
+    public async Task Handle_PublicProfile_IncludesAggregateStatsFromRepository()
+    {
+        Guid userId = Guid.NewGuid();
+        UserProfileDto profile = CreateBaseProfile(userId, isPrivate: false);
+        UserStatsDto stats = new(12, 3, 2, 4, 6, new DateOnly(2026, 12, 1), 8, 5, 2, 1, 2, 3, 1);
+        _userReadRepository
+            .Setup(x => x.FindProfileByUsernameAsync("alice", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        _userStatsReadRepository
+            .Setup(x => x.FindByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stats);
+
+        Result<UserProfileDto> result = await _handler.Handle(
+            new GetUserProfileByUsernameQuery("alice", null),
+            CancellationToken.None
+        );
+
+        Assert.Equal(stats, result.Value.Stats);
     }
 
     [Fact]

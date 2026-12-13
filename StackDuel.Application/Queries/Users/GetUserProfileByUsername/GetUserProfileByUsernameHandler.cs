@@ -9,6 +9,7 @@ namespace StackDuel.Application.Queries.Users.GetUserProfileByUsername;
 
 internal sealed class GetUserProfileByUsernameHandler(
     IUserReadRepository userReadRepository,
+    IUserStatsReadRepository userStatsReadRepository,
     IGameReadRepository gameReadRepository,
     ISubmissionReadRepository submissionReadRepository
 ) : IQueryHandler<GetUserProfileByUsernameQuery, UserProfileDto>
@@ -33,6 +34,7 @@ internal sealed class GetUserProfileByUsernameHandler(
         if (!showPrivateSections)
             return Result.Success(profile with { IsOwnProfile = isOwnProfile });
 
+        UserStatsDto stats = await userStatsReadRepository.FindByUserIdAsync(profile.Id, cancellationToken);
         var (gameModeStats, recentGames) = await BuildGameSectionsAsync(profile.Id, cancellationToken);
         var recentSubmissions = await submissionReadRepository.GetRecentSubmissionsForUserAsync(
             profile.Id,
@@ -52,6 +54,7 @@ internal sealed class GetUserProfileByUsernameHandler(
                 RecentGames = recentGames,
                 RecentSubmissions = recentSubmissions,
                 SubmissionCalendar = submissionCalendar,
+                Stats = stats,
                 SubmissionCalendarRangeStart = rangeStart,
                 SubmissionCalendarRangeEnd = rangeEnd,
             }

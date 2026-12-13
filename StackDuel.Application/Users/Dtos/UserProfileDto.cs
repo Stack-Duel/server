@@ -48,12 +48,14 @@ public sealed record UserProfileDto(
     IReadOnlyList<ProfileSubmissionDto>? RecentSubmissions,
     IReadOnlyList<SubmissionDayCountDto>? SubmissionCalendar = null,
     DateOnly? SubmissionCalendarRangeStart = null,
-    DateOnly? SubmissionCalendarRangeEnd = null
+    DateOnly? SubmissionCalendarRangeEnd = null,
+    UserStatsDto? Stats = null
 );
 
 public sealed record UserGameStatsDto(
     Guid Id,
     string Username,
     bool IsOwnProfile,
-    IReadOnlyList<GameModeStatDto>? GameModeStats
+    IReadOnlyList<GameModeStatDto>? GameModeStats,
+    UserStatsDto? Stats = null
 );

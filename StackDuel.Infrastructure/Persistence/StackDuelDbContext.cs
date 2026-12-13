@@ -41,6 +41,10 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
 
     public DbSet<UserAchievementStatLanguage> UserAchievementStatLanguages { get; init; }
 
+    public DbSet<OutboxMessage> OutboxMessages { get; init; }
+
+    public DbSet<OutboxEventType> OutboxEventTypes { get; init; }
+
     public DbSet<Campaign> Campaigns { get; init; }
 
     public DbSet<CampaignModule> CampaignModules { get; init; }
@@ -136,6 +140,21 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
     public DbSet<Judge0StepConfiguration> Judge0StepConfigurations { get; init; }
     public DbSet<AssertStepConfiguration> AssertStepConfigurations { get; init; }
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        AddStatsOutboxMessages();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await AddStatsOutboxMessagesAsync(cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(
@@ -152,6 +171,146 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
         modelBuilder
             .Entity<LanguageVersionEntry>()
             .HasQueryFilter(version => version.Status == LanguageVersionStatus.Active);
+    }
+
+    private List<OutboxMessageDraft> GetStatsOutboxMessages() => ChangeTracker
+        .Entries<AggregateRoot>()
+        .SelectMany(entry =>
+        {
+            Submission? submission = entry.Entity as Submission;
+            return entry.Entity.DomainEvents.Select(domainEvent =>
+                StatsOutboxMessageFactory.Create(domainEvent, submission)
+            );
+        })
+        .OfType<OutboxMessageDraft>()
+        .ToList();
+
+    private void AddStatsOutboxMessages()
+    {
+        List<OutboxMessageDraft> drafts = GetStatsOutboxMessages();
+        if (drafts.Count == 0)
+            return;
+
+        IReadOnlyDictionary<string, Guid> eventTypeIds = ResolveEventTypeIds(drafts);
+        List<OutboxMessage> candidates = [.. drafts.Select(draft => ToOutboxMessage(draft, eventTypeIds))];
+        HashSet<(Guid EventTypeId, string AggregateType, Guid AggregateId)> existing = GetExistingOutboxKeys(candidates);
+        foreach (OutboxMessage candidate in candidates)
+        {
+            var key = (candidate.EventTypeId, candidate.AggregateType, candidate.AggregateId);
+            if (existing.Add(key))
+                OutboxMessages.Add(candidate);
+        }
+    }
+
+    private async Task AddStatsOutboxMessagesAsync(CancellationToken cancellationToken)
+    {
+        List<OutboxMessageDraft> drafts = GetStatsOutboxMessages();
+        if (drafts.Count == 0)
+            return;
+
+        IReadOnlyDictionary<string, Guid> eventTypeIds = await ResolveEventTypeIdsAsync(drafts, cancellationToken);
+        List<OutboxMessage> candidates = [.. drafts.Select(draft => ToOutboxMessage(draft, eventTypeIds))];
+        HashSet<(Guid EventTypeId, string AggregateType, Guid AggregateId)> existing = await GetExistingOutboxKeysAsync(
+            candidates,
+            cancellationToken
+        );
+        foreach (OutboxMessage candidate in candidates)
+        {
+            var key = (candidate.EventTypeId, candidate.AggregateType, candidate.AggregateId);
+            if (existing.Add(key))
+                OutboxMessages.Add(candidate);
+        }
+    }
+
+    private IReadOnlyDictionary<string, Guid> ResolveEventTypeIds(IReadOnlyCollection<OutboxMessageDraft> drafts)
+    {
+        string[] codes = drafts.Select(draft => draft.EventTypeCode).Distinct().ToArray();
+        Dictionary<string, Guid> ids = OutboxEventTypes
+            .Where(eventType => codes.Contains(eventType.Code))
+            .ToDictionary(eventType => eventType.Code, eventType => eventType.Id, StringComparer.Ordinal);
+        EnsureEventTypesExist(codes, ids);
+        return ids;
+    }
+
+    private async Task<IReadOnlyDictionary<string, Guid>> ResolveEventTypeIdsAsync(
+        IReadOnlyCollection<OutboxMessageDraft> drafts,
+        CancellationToken cancellationToken
+    )
+    {
+        string[] codes = drafts.Select(draft => draft.EventTypeCode).Distinct().ToArray();
+        Dictionary<string, Guid> ids = await OutboxEventTypes
+            .Where(eventType => codes.Contains(eventType.Code))
+            .ToDictionaryAsync(eventType => eventType.Code, eventType => eventType.Id, cancellationToken);
+        EnsureEventTypesExist(codes, ids);
+        return ids;
+    }
+
+    private static void EnsureEventTypesExist(string[] codes, IReadOnlyDictionary<string, Guid> ids)
+    {
+        string[] missing = codes.Where(code => !ids.ContainsKey(code)).ToArray();
+        if (missing.Length > 0)
+            throw new InvalidOperationException(
+                $"Outbox event type(s) are missing from public.event_types: {string.Join(", ", missing)}. Apply the schema scripts before accepting these events."
+            );
+    }
+
+    private static OutboxMessage ToOutboxMessage(
+        OutboxMessageDraft draft,
+        IReadOnlyDictionary<string, Guid> eventTypeIds
+    ) => new(
+        eventTypeIds[draft.EventTypeCode],
+        draft.AggregateType,
+        draft.AggregateId,
+        draft.Payload,
+        draft.OccurredAt
+    );
+
+    private HashSet<(Guid EventTypeId, string AggregateType, Guid AggregateId)> GetExistingOutboxKeys(
+        IReadOnlyCollection<OutboxMessage> candidates
+    )
+    {
+        var candidateKeys = candidates
+            .Select(message => (message.EventTypeId, message.AggregateType, message.AggregateId))
+            .ToHashSet();
+        var trackedKeys = OutboxMessages.Local
+            .Select(message => (message.EventTypeId, message.AggregateType, message.AggregateId))
+            .ToHashSet();
+        Guid[] aggregateIds = candidateKeys.Select(key => key.AggregateId).Distinct().ToArray();
+
+        var persistedKeys = OutboxMessages
+            .AsNoTracking()
+            .Where(message => aggregateIds.Contains(message.AggregateId))
+            .Select(message => new { message.EventTypeId, message.AggregateType, message.AggregateId })
+            .AsEnumerable()
+            .Select(message => (message.EventTypeId, message.AggregateType, message.AggregateId));
+
+        return persistedKeys.Concat(trackedKeys).Where(candidateKeys.Contains).ToHashSet();
+    }
+
+    private async Task<HashSet<(Guid EventTypeId, string AggregateType, Guid AggregateId)>> GetExistingOutboxKeysAsync(
+        IReadOnlyCollection<OutboxMessage> candidates,
+        CancellationToken cancellationToken
+    )
+    {
+        var candidateKeys = candidates
+            .Select(message => (message.EventTypeId, message.AggregateType, message.AggregateId))
+            .ToHashSet();
+        var trackedKeys = OutboxMessages.Local
+            .Select(message => (message.EventTypeId, message.AggregateType, message.AggregateId))
+            .ToHashSet();
+        Guid[] aggregateIds = candidateKeys.Select(key => key.AggregateId).Distinct().ToArray();
+
+        var persistedMessages = await OutboxMessages
+            .AsNoTracking()
+            .Where(message => aggregateIds.Contains(message.AggregateId))
+            .Select(message => new { message.EventTypeId, message.AggregateType, message.AggregateId })
+            .ToListAsync(cancellationToken);
+
+        return persistedMessages
+            .Select(message => (message.EventTypeId, message.AggregateType, message.AggregateId))
+            .Concat(trackedKeys)
+            .Where(candidateKeys.Contains)
+            .ToHashSet();
     }
 
     private static void MarkDomainAssignedIdentifiersAsNotStoreGenerated(ModelBuilder modelBuilder)
