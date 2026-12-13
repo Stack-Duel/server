@@ -6,8 +6,26 @@ set -euo pipefail
 : "${MIGRATOR_IMAGE:?Missing MIGRATOR_IMAGE}"
 
 container_name="${CONTAINER_NAME:-migrator}"
+migration_command="${MIGRATION_COMMAND:-migrate}"
 poll_interval_seconds="${POLL_INTERVAL_SECONDS:-10}"
 timeout_seconds="${TIMEOUT_SECONDS:-1800}"
+
+execution_name=""
+
+stop_execution() {
+  if [ -n "${execution_name}" ]; then
+    echo "Cancelled. Stopping execution ${execution_name} so it cannot outlive this step."
+    az containerapp job stop \
+      --name "${JOB_NAME}" \
+      --resource-group "${RESOURCE_GROUP}" \
+      --job-execution-name "${execution_name}" \
+      --output none || echo "Could not stop ${execution_name}. Check the job in the portal."
+  fi
+
+  exit 1
+}
+
+trap stop_execution INT TERM
 
 echo "Pointing ${JOB_NAME} at ${MIGRATOR_IMAGE}"
 
@@ -20,6 +38,7 @@ az containerapp job update \
 execution_name=$(az containerapp job start \
   --name "${JOB_NAME}" \
   --resource-group "${RESOURCE_GROUP}" \
+  --args "${migration_command}" \
   --query name \
   --output tsv)
 
