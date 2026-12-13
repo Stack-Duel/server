@@ -8,6 +8,8 @@ internal static class UpgradeRunner
     public const int Success = 0;
     public const int Failure = 1;
 
+    private static readonly TimeSpan LockTimeout = TimeSpan.FromMinutes(5);
+
     public static int Run(DatabaseUpgrader upgrader, IReadOnlyList<ScriptGroup> groups, bool dryRun)
     {
         if (!upgrader.TryConnect(out string connectionError))
@@ -16,6 +18,24 @@ internal static class UpgradeRunner
             return Failure;
         }
 
+        if (dryRun)
+            return Execute(upgrader, groups, dryRun: true);
+
+        try
+        {
+            using MigrationLock migrationLock = upgrader.AcquireLock(LockTimeout);
+
+            return Execute(upgrader, groups, dryRun: false);
+        }
+        catch (MigrationLockUnavailableException exception)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(exception.Message)}[/]");
+            return Failure;
+        }
+    }
+
+    private static int Execute(DatabaseUpgrader upgrader, IReadOnlyList<ScriptGroup> groups, bool dryRun)
+    {
         List<GroupStatus> statuses = [.. groups.Select(upgrader.GetStatus)];
         int pendingCount = statuses.Sum(status => status.ScriptsToRun);
 

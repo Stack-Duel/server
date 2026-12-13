@@ -15,10 +15,6 @@ on:
         required: false
         type: boolean
         default: false
-      upload-migration-artifacts:
-        required: false
-        type: boolean
-        default: false
       container:
         description: "none = skip Docker entirely, build = build the image without pushing, push = build and push to GHCR"
         required: false
@@ -28,6 +24,9 @@ on:
       image:
         description: "Fully qualified image reference that was pushed, empty unless container was 'push'"
         value: ${{ jobs.build.outputs.image }}
+      migrator-image:
+        description: "Fully qualified migrator image reference that was pushed, empty unless container was 'push'"
+        value: ${{ jobs.build.outputs.migrator-image }}
 
 jobs:
   build:
@@ -36,6 +35,7 @@ jobs:
 
     outputs:
       image: ${{ steps.image-ref.outputs.pushed }}
+      migrator-image: ${{ steps.image-ref.outputs.migrator-pushed }}
 
     steps:
       - name: Validate container input
@@ -80,18 +80,6 @@ jobs:
           path: ./publish
           if-no-files-found: error
 
-      - name: Publish the Data CLI
-        if: ${{ inputs.upload-migration-artifacts }}
-        run: dotnet publish StackDuel.Data/StackDuel.Data.csproj --configuration Release --no-build --output ./data-publish
-
-      - name: Upload the Data CLI artifact
-        if: ${{ inputs.upload-migration-artifacts }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: data-cli
-          path: ./data-publish
-          if-no-files-found: error
-
       - name: Resolve image reference
         id: image-ref
         if: ${{ inputs.container != 'none' }}
@@ -109,11 +97,21 @@ jobs:
             tags="$tags,$registry_path:main"
           fi
 
+          migrator_commit_tag="${commit_tag}-migrator"
+
+          migrator_tags="$migrator_commit_tag"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            migrator_tags="$migrator_tags,$registry_path:main-migrator"
+          fi
+
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
           echo "scan-target=$commit_tag" >> "$GITHUB_OUTPUT"
+          echo "migrator-tags=$migrator_tags" >> "$GITHUB_OUTPUT"
+          echo "migrator-scan-target=$migrator_commit_tag" >> "$GITHUB_OUTPUT"
 
           if [ "$CONTAINER" = "push" ]; then
             echo "pushed=$commit_tag" >> "$GITHUB_OUTPUT"
+            echo "migrator-pushed=$migrator_commit_tag" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Docker Buildx
@@ -132,11 +130,34 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=min
 
+      - name: Build migrator image
+        if: ${{ inputs.container != 'none' }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: StackDuel.Api/Dockerfile
+          target: migrator
+          push: false
+          load: true
+          tags: ${{ steps.image-ref.outputs.migrator-tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=min
+
       - name: Scan image for OS and library vulnerabilities
         if: ${{ inputs.container != 'none' }}
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: ${{ steps.image-ref.outputs.scan-target }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Scan migrator image for OS and library vulnerabilities
+        if: ${{ inputs.container != 'none' }}
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-ref.outputs.migrator-scan-target }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
@@ -158,6 +179,19 @@ jobs:
           file: StackDuel.Api/Dockerfile
           push: true
           tags: ${{ steps.image-ref.outputs.tags }}
+          cache-from: type=gha
+          provenance: mode=max
+          sbom: true
+
+      - name: Push the scanned migrator image
+        if: ${{ inputs.container == 'push' }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: StackDuel.Api/Dockerfile
+          target: migrator
+          push: true
+          tags: ${{ steps.image-ref.outputs.migrator-tags }}
           cache-from: type=gha
           provenance: mode=max
           sbom: true
