@@ -10,7 +10,7 @@ set -euo pipefail
 
 msdeploy_profile=$(grep -o '<publishProfile [^>]*publishMethod="MSDeploy"[^>]*/>' <<<"${AZURE_WEBAPP_PUBLISH_PROFILE}")
 
-if [ -z "${msdeploy_profile}" ]; then
+if [[ -z "${msdeploy_profile}" ]]; then
   echo "Could not find an MSDeploy publish profile in AZURE_WEBAPP_PUBLISH_PROFILE"
   exit 1
 fi

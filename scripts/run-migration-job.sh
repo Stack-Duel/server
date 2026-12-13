@@ -13,7 +13,7 @@ timeout_seconds="${TIMEOUT_SECONDS:-1800}"
 execution_name=""
 
 stop_execution() {
-  if [ -n "${execution_name}" ]; then
+  if [[ -n "${execution_name}" ]]; then
     echo "Cancelled. Stopping execution ${execution_name} so it cannot outlive this step."
     az containerapp job stop \
       --name "${JOB_NAME}" \
@@ -42,7 +42,7 @@ execution_name=$(az containerapp job start \
   --query name \
   --output tsv)
 
-if [ -z "${execution_name}" ]; then
+if [[ -z "${execution_name}" ]]; then
   echo "Could not determine the execution name for the migration run."
   exit 1
 fi
@@ -61,7 +61,7 @@ dump_logs() {
 
 deadline=$((SECONDS + timeout_seconds))
 
-while [ "${SECONDS}" -lt "${deadline}" ]; do
+while [[ "${SECONDS}" -lt "${deadline}" ]]; do
   status=$(az containerapp job execution show \
     --name "${JOB_NAME}" \
     --resource-group "${RESOURCE_GROUP}" \

@@ -93,14 +93,14 @@ jobs:
           commit_tag="$registry_path:${GITHUB_SHA}"
 
           tags="$commit_tag"
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             tags="$tags,$registry_path:main"
           fi
 
           migrator_commit_tag="${commit_tag}-migrator"
 
           migrator_tags="$migrator_commit_tag"
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             migrator_tags="$migrator_tags,$registry_path:main-migrator"
           fi
 
@@ -109,7 +109,7 @@ jobs:
           echo "migrator-tags=$migrator_tags" >> "$GITHUB_OUTPUT"
           echo "migrator-scan-target=$migrator_commit_tag" >> "$GITHUB_OUTPUT"
 
-          if [ "$CONTAINER" = "push" ]; then
+          if [[ "$CONTAINER" == "push" ]]; then
             echo "pushed=$commit_tag" >> "$GITHUB_OUTPUT"
             echo "migrator-pushed=$migrator_commit_tag" >> "$GITHUB_OUTPUT"
           fi

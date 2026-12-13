@@ -76,7 +76,7 @@ jobs:
         env:
           MIGRATOR_IMAGE: ${{ needs.build.outputs.migrator-image }}
         run: |
-          if [ -z "$MIGRATOR_IMAGE" ]; then
+          if [[ -z "$MIGRATOR_IMAGE" ]]; then
             echo "Build produced no migrator image reference. Was it called with container: push?"
             exit 1
           fi
