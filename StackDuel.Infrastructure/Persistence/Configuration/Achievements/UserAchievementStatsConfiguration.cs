@@ -10,7 +10,7 @@ internal sealed class UserAchievementStatsConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<UserAchievementStats> builder)
     {
-        builder.ToTable("user_achievement_stats");
+        builder.ToTable("user_stats");
 
         builder.HasKey(s => s.Id);
 
