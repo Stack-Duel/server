@@ -2,8 +2,11 @@ using StackDuel.Api;
 using StackDuel.Api.Middleware;
 using StackDuel.Application;
 using StackDuel.Infrastructure;
+using StackDuel.Infrastructure.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration.AddKeyVaultSecrets();
 
 builder.Services.AddApi(builder.Configuration);
 builder.Services.AddApplication();
