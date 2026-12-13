@@ -70,7 +70,7 @@ jobs:
           git push origin "${TAG}"
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           tag_name: ${{ steps.validate.outputs.tag }}
           target_commitish: ${{ github.sha }}
