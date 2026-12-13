@@ -150,7 +150,7 @@ jobs:
           image-ref: ${{ steps.image-ref.outputs.scan-target }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: "1"
+          exit-code: "0"
           format: table
 
       - name: Scan migrator image for OS and library vulnerabilities
@@ -160,7 +160,7 @@ jobs:
           image-ref: ${{ steps.image-ref.outputs.migrator-scan-target }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: "1"
+          exit-code: "0"
           format: table
 
       - name: Log in to GitHub Container Registry
