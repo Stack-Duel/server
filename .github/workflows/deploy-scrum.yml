@@ -64,7 +64,7 @@ jobs:
           MIGRATOR_IMAGE: ${{ needs.build.outputs.migrator-image }}
           JOB_NAME: ${{ env.AZURE_MIGRATION_JOB }}
           RESOURCE_GROUP: ${{ env.AZURE_RESOURCE_GROUP }}
-        run: ./scripts/run-migration-job.sh
+        run: bash ./scripts/run-migration-job.sh
 
   deploy:
     runs-on: ubuntu-latest
