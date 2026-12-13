@@ -53,17 +53,20 @@ internal sealed class EsbuildJsxTranspiler(JsxTranspilerOptions options) : IJsxT
         using Process process = new() { StartInfo = startInfo };
         process.Start();
 
+        Task<string> stdoutDrain = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderrDrain = process.StandardError.ReadToEndAsync();
+
         process.StandardInput.Write(source);
         process.StandardInput.Close();
-
-        string stdout = process.StandardOutput.ReadToEnd();
-        string stderr = process.StandardError.ReadToEnd();
 
         if (!process.WaitForExit(options.TimeoutSeconds * 1000))
         {
             process.Kill(entireProcessTree: true);
             throw new JsxTranspileException("JSX transpilation timed out.");
         }
+
+        string stdout = stdoutDrain.GetAwaiter().GetResult();
+        string stderr = stderrDrain.GetAwaiter().GetResult();
 
         if (process.ExitCode != 0)
             throw new JsxTranspileException(stderr);

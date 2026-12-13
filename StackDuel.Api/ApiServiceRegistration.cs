@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using StackDuel.Api.Authorization;
 using StackDuel.Api.Extensions;
@@ -19,6 +20,13 @@ public static class ApiServiceRegistration
 
     public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
         services
             .AddControllers()
             .AddJsonOptions(options =>
