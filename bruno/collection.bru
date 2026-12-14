@@ -4,13 +4,13 @@ auth {
 
 auth:oauth2 {
   grant_type: authorization_code
-  callback_url:
-  authorization_url: {{process.env.CLERK_AUTHORIZATION_URL}}
-  access_token_url: {{process.env.CLERK_TOKEN_URL}}
-  refresh_token_url:
-  client_id: {{process.env.CLERK_CLIENT_ID}}
+  callback_url: {{process.env.AUTH0_CALLBACK_URL}}
+  authorization_url: https://{{process.env.AUTH0_DOMAIN}}/authorize?audience={{process.env.AUTH0_AUDIENCE}}
+  access_token_url: https://{{process.env.AUTH0_DOMAIN}}/oauth/token
+  refresh_token_url: https://{{process.env.AUTH0_DOMAIN}}/oauth/token
+  client_id: {{process.env.AUTH0_CLIENT_ID}}
   client_secret:
-  scope: {{process.env.CLERK_SCOPE}}
+  scope: openid profile email
   state:
   pkce: true
   credentials_placement: body
