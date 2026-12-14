@@ -13,6 +13,7 @@ public sealed class JobScheduleOptions : IOption
     public TestCaseGenerationJobProcessorJobOptions TestCaseGenerationJobProcessorJob { get; init; } = new();
     public TestCaseRefreshJobOptions TestCaseRefreshJob { get; init; } = new();
     public ProblemValidationJobProcessorJobOptions ProblemValidationJobProcessorJob { get; init; } = new();
+    public OutboxMessagePublisherJobOptions OutboxMessagePublisherJob { get; init; } = new();
     public AvatarCleanupJobOptions AvatarCleanupJob { get; init; } = new();
     public DailyChallengeAssignmentJobOptions DailyChallengeAssignmentJob { get; init; } = new();
 }
@@ -75,6 +76,11 @@ public sealed class ProblemValidationJobProcessorJobOptions
     /// Defaults to every 2 minutes.
     /// </summary>
     public string CronExpression { get; init; } = "0 */2 * * * ?";
+}
+
+public sealed class OutboxMessagePublisherJobOptions
+{
+    public string CronExpression { get; init; } = "0/30 * * * * ?";
 }
 
 public sealed class GameExpirySweepJobOptions

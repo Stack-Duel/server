@@ -8,5 +8,6 @@ public sealed record SubmissionCompletedDomainEvent(
     Guid SubmissionId,
     SubmissionStatus Status,
     Guid? GameId,
-    SubmissionCompletionReason Reason
+    SubmissionCompletionReason Reason,
+    SubmissionType Type
 ) : IDomainEvent;

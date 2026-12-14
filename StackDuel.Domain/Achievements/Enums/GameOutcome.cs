@@ -5,4 +5,5 @@ public enum GameOutcome
     Won,
     Lost,
     Drawn,
+    Solo,
 }

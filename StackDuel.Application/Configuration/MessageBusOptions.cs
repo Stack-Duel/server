@@ -24,6 +24,7 @@ public sealed class RabbitMqOptions
 
 public sealed class AzureServiceBusOptions
 {
+    public string FullyQualifiedNamespace { get; init; } = string.Empty;
     public string ConnectionString { get; init; } = string.Empty;
     public int MaxConcurrentCalls { get; init; } = 2;
 }

@@ -17,6 +17,29 @@ public sealed class UserAchievementStats : Entity
 
     private UserAchievementStats() { }
 
+    public void ReplaceCalculatedValuesFrom(UserAchievementStats calculated)
+    {
+        ArgumentNullException.ThrowIfNull(calculated);
+        if (UserId != calculated.UserId)
+            throw new ArgumentException("Calculated stats must belong to the same user.", nameof(calculated));
+
+        AcceptedSolveCount = calculated.AcceptedSolveCount;
+        _solvedDifficultyMask = calculated._solvedDifficultyMask;
+        CurrentSolveStreak = calculated.CurrentSolveStreak;
+        LongestSolveStreak = calculated.LongestSolveStreak;
+        LastSolveDateUtc = calculated.LastSolveDateUtc;
+        GamesPlayed = calculated.GamesPlayed;
+        GamesWon = calculated.GamesWon;
+        GamesLost = calculated.GamesLost;
+        GamesDrawn = calculated.GamesDrawn;
+        CurrentWinStreak = calculated.CurrentWinStreak;
+        LongestWinStreak = calculated.LongestWinStreak;
+        BugReportsSubmitted = calculated.BugReportsSubmitted;
+
+        foreach (UserAchievementStatLanguage language in calculated._languages)
+            RecordLanguageUsed(language.LanguageId);
+    }
+
     public void RecordAcceptedSolve(DifficultyTier difficulty, DateOnly solvedOnUtc)
     {
         AcceptedSolveCount++;
@@ -51,6 +74,8 @@ public sealed class UserAchievementStats : Entity
                 break;
             case GameOutcome.Drawn:
                 GamesDrawn++;
+                break;
+            case GameOutcome.Solo:
                 break;
         }
     }

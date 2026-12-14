@@ -22,10 +22,11 @@ public sealed class StatsOutboxMessageFactoryTests
             submission.Id,
             SubmissionStatus.Accepted,
             null,
-            SubmissionCompletionReason.Graded
+            SubmissionCompletionReason.Graded,
+            SubmissionType.Submit
         );
 
-        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent, submission);
+        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent);
 
         Assert.NotNull(draft);
         Assert.Equal(OutboxEventTypes.SubmissionAccepted, draft.EventTypeCode);
@@ -47,10 +48,11 @@ public sealed class StatsOutboxMessageFactoryTests
             submission.Id,
             status,
             null,
-            SubmissionCompletionReason.Graded
+            SubmissionCompletionReason.Graded,
+            type
         );
 
-        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent, submission);
+        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent);
 
         Assert.Null(draft);
     }
@@ -62,7 +64,7 @@ public sealed class StatsOutboxMessageFactoryTests
         var occurredAt = new DateTime(2026, 12, 13, 10, 30, 0, DateTimeKind.Utc);
         var domainEvent = new GameCompletedDomainEvent(gameId, GameStatus.Completed, occurredAt);
 
-        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent, null);
+        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent);
 
         Assert.NotNull(draft);
         Assert.Equal(OutboxEventTypes.GameCompleted, draft.EventTypeCode);
@@ -78,7 +80,7 @@ public sealed class StatsOutboxMessageFactoryTests
         Guid feedbackId = Guid.NewGuid();
         var domainEvent = new FeedbackSubmittedDomainEvent(feedbackId, Guid.NewGuid(), FeedbackType.Bug);
 
-        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent, null);
+        OutboxMessageDraft? draft = StatsOutboxMessageFactory.Create(domainEvent);
 
         Assert.NotNull(draft);
         Assert.Equal(OutboxEventTypes.BugReported, draft.EventTypeCode);

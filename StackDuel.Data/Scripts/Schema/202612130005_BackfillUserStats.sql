@@ -4,16 +4,20 @@ WITH accepted_submissions AS (
 		(s.created_at AT TIME ZONE 'UTC')::date AS solve_date_utc,
 		lv.language_id,
 		CASE
-			WHEN p.difficulty <= 200 THEN 1
-			WHEN p.difficulty <= 500 THEN 2
-			WHEN p.difficulty <= 1000 THEN 3
-			WHEN p.difficulty <= 2000 THEN 4
+			WHEN coalesce(pv.difficulty, p.difficulty) <= 200 THEN 1
+			WHEN coalesce(pv.difficulty, p.difficulty) <= 500 THEN 2
+			WHEN coalesce(pv.difficulty, p.difficulty) <= 1000 THEN 3
+			WHEN coalesce(pv.difficulty, p.difficulty) <= 2000 THEN 4
 			ELSE 5
 		END AS difficulty_tier
 	FROM public.submissions AS s
 	JOIN public.problem_setups AS ps ON ps.id = s.problem_setup_id
-	JOIN public.language_versions AS lv ON lv.id = ps.language_version_id
+	LEFT JOIN public.problem_version_setups AS pvs
+		ON pvs.problem_setup_id = ps.id
+		AND pvs.problem_version_id = s.problem_version_id
+	JOIN public.language_versions AS lv ON lv.id = coalesce(pvs.language_version_id, ps.language_version_id)
 	JOIN public.problems AS p ON p.id = ps.problem_id
+	LEFT JOIN public.problem_versions AS pv ON pv.id = s.problem_version_id
 	WHERE s.status = 2
 	  AND s.type = 1
 ),
@@ -183,7 +187,10 @@ WITH accepted_languages AS (
 	SELECT DISTINCT s.user_id, lv.language_id
 	FROM public.submissions AS s
 	JOIN public.problem_setups AS ps ON ps.id = s.problem_setup_id
-	JOIN public.language_versions AS lv ON lv.id = ps.language_version_id
+	LEFT JOIN public.problem_version_setups AS pvs
+		ON pvs.problem_setup_id = ps.id
+		AND pvs.problem_version_id = s.problem_version_id
+	JOIN public.language_versions AS lv ON lv.id = coalesce(pvs.language_version_id, ps.language_version_id)
 	WHERE s.status = 2
 	  AND s.type = 1
 )

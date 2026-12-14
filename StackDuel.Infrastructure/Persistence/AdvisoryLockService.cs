@@ -17,6 +17,14 @@ internal sealed class AdvisoryLockService(StackDuelDbContext context) : IAdvisor
         );
     }
 
+    public async Task AcquireLockAsync(string lockNamespace, Guid key, CancellationToken cancellationToken = default)
+    {
+        await context.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtext({lockNamespace}), hashtext({key.ToString()}))",
+            cancellationToken
+        );
+    }
+
     public async Task<T> RunExclusiveAsync<T>(
         string lockNamespace,
         Guid key,
@@ -25,11 +33,7 @@ internal sealed class AdvisoryLockService(StackDuelDbContext context) : IAdvisor
     )
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
-        await context.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock(hashtext({lockNamespace}), hashtext({key.ToString()}))",
-            cancellationToken
-        );
+        await AcquireLockAsync(lockNamespace, key, cancellationToken);
 
         T result = await action(cancellationToken);
 

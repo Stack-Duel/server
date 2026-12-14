@@ -1,9 +1,11 @@
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Quartz;
 using StackDuel.Application.Announcements;
 using StackDuel.Application.Commands.Games.CompleteExpiredGame;
 using StackDuel.Application.Messaging;
 using StackDuel.Application.Messaging.Messages;
+using StackDuel.Infrastructure.Jobs.Outbox;
 using StackDuel.Infrastructure.Jobs.ProblemValidation;
 using StackDuel.Infrastructure.Jobs.Submissions;
 using StackDuel.Infrastructure.Jobs.TestCaseGeneration;
@@ -53,6 +55,18 @@ internal static class MessageSubscriptions
             MessageSubscription.For<GameTimeExpiredMessage>(
                 HandleGameTimeExpiredAsync,
                 usesDelayedExchange: true
+            ),
+            MessageSubscription.For<OutboxMessagesAvailableMessage>(
+                (serviceProvider, _, cancellationToken) =>
+                    serviceProvider
+                        .GetRequiredService<IScheduler>()
+                        .TriggerJob(OutboxMessagePublisherJob.Key, cancellationToken)
+            ),
+            MessageSubscription.For<OutboxEventMessage>(
+                (serviceProvider, message, cancellationToken) =>
+                    serviceProvider
+                        .GetRequiredService<AchievementEventProcessor>()
+                        .ProcessAsync(message, cancellationToken)
             ),
         ];
 

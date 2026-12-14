@@ -53,13 +53,16 @@ public class CompleteGameProblemOnSubmissionAcceptedHandlerTests
             .Setup(x => x.CompleteAsync(game.Id, problemId, submissionId, userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<GameProblemCompletionDto>.Success(new GameProblemCompletionDto(1, Guid.NewGuid())));
 
-        await Handle(new SubmissionCompletedDomainEvent(
+        await Handle(
+            new SubmissionCompletedDomainEvent(
                 userId,
                 submissionId,
                 SubmissionStatus.Accepted,
                 game.Id,
-                SubmissionCompletionReason.Graded
-            ));
+                SubmissionCompletionReason.Graded,
+                SubmissionType.Submit
+            )
+        );
 
         _gameProblemCompleter.Verify(
             x => x.CompleteAsync(game.Id, problemId, submissionId, userId, It.IsAny<CancellationToken>()),
@@ -76,7 +79,8 @@ public class CompleteGameProblemOnSubmissionAcceptedHandlerTests
                 Guid.NewGuid(),
                 SubmissionStatus.Accepted,
                 GameId: null,
-                SubmissionCompletionReason.Graded
+                SubmissionCompletionReason.Graded,
+                SubmissionType.Submit
             )
         );
 
@@ -96,7 +100,8 @@ public class CompleteGameProblemOnSubmissionAcceptedHandlerTests
                 Guid.NewGuid(),
                 SubmissionStatus.WrongAnswer,
                 Guid.NewGuid(),
-                SubmissionCompletionReason.Graded
+                SubmissionCompletionReason.Graded,
+                SubmissionType.Submit
             )
         );
 
@@ -112,13 +117,16 @@ public class CompleteGameProblemOnSubmissionAcceptedHandlerTests
 
         _gameReadRepository.Setup(x => x.FindGameByIdAsync(game.Id, It.IsAny<CancellationToken>())).ReturnsAsync(game);
 
-        await Handle(new SubmissionCompletedDomainEvent(
+        await Handle(
+            new SubmissionCompletedDomainEvent(
                 userId,
                 Guid.NewGuid(),
                 SubmissionStatus.Accepted,
                 game.Id,
-                SubmissionCompletionReason.Graded
-            ));
+                SubmissionCompletionReason.Graded,
+                SubmissionType.Submit
+            )
+        );
 
         VerifyNoCompletion();
     }
@@ -137,7 +145,8 @@ public class CompleteGameProblemOnSubmissionAcceptedHandlerTests
                 Guid.NewGuid(),
                 SubmissionStatus.Accepted,
                 gameId,
-                SubmissionCompletionReason.Graded
+                SubmissionCompletionReason.Graded,
+                SubmissionType.Submit
             )
         );
 
@@ -164,13 +173,16 @@ public class CompleteGameProblemOnSubmissionAcceptedHandlerTests
             )
             .ReturnsAsync(Result<GameProblemCompletionDto>.Error("boom"));
 
-        await Handle(new SubmissionCompletedDomainEvent(
+        await Handle(
+            new SubmissionCompletedDomainEvent(
                 userId,
                 Guid.NewGuid(),
                 SubmissionStatus.Accepted,
                 game.Id,
-                SubmissionCompletionReason.Graded
-            ));
+                SubmissionCompletionReason.Graded,
+                SubmissionType.Submit
+            )
+        );
     }
 
     private void VerifyNoCompletion() =>

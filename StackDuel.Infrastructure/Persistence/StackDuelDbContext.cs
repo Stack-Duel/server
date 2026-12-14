@@ -41,6 +41,8 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
 
     public DbSet<UserAchievementStatLanguage> UserAchievementStatLanguages { get; init; }
 
+    public DbSet<AchievementEventReceipt> AchievementEventReceipts { get; init; }
+
     public DbSet<OutboxMessage> OutboxMessages { get; init; }
 
     public DbSet<OutboxEventType> OutboxEventTypes { get; init; }
@@ -175,13 +177,7 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
 
     private List<OutboxMessageDraft> GetStatsOutboxMessages() => ChangeTracker
         .Entries<AggregateRoot>()
-        .SelectMany(entry =>
-        {
-            Submission? submission = entry.Entity as Submission;
-            return entry.Entity.DomainEvents.Select(domainEvent =>
-                StatsOutboxMessageFactory.Create(domainEvent, submission)
-            );
-        })
+        .SelectMany(entry => entry.Entity.DomainEvents.Select(StatsOutboxMessageFactory.Create))
         .OfType<OutboxMessageDraft>()
         .ToList();
 

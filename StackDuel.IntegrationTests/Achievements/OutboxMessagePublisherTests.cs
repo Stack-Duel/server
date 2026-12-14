@@ -1,0 +1,202 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using StackDuel.Api.Requests.User;
+using StackDuel.Application.Messaging;
+using StackDuel.Application.Messaging.Messages;
+using StackDuel.Application.Users.Dtos;
+using StackDuel.Domain.Feedback.Entities;
+using StackDuel.Domain.Feedback.Enums;
+using StackDuel.Domain.Feedback.ValueObjects;
+using StackDuel.Infrastructure.Jobs.Outbox;
+using StackDuel.Infrastructure.Persistence;
+using StackDuel.Infrastructure.Persistence.Repositories;
+using System.Net;
+using System.Net.Http.Json;
+
+namespace StackDuel.IntegrationTests.Achievements;
+
+public sealed class OutboxMessagePublisherTests : ApiIntegrationTestBase
+{
+    private readonly IntegrationTestEnvironment _environment;
+
+    public OutboxMessagePublisherTests(IntegrationTestEnvironment environment)
+        : base(environment) => _environment = environment;
+
+    [Fact]
+    public async Task AchievementOutboxFlow_UpdatesUserStatsAfterRelayAndProcessing()
+    {
+        string sub = $"sub-achievement-{Guid.NewGuid():N}";
+        string username = $"ach{Guid.NewGuid():N}"[..20];
+        HttpRequestMessage createUser = AuthenticatedRequest(HttpMethod.Put, "/api/v1/user", sub);
+        createUser.Content = JsonContent.Create(new UpsertUserRequest(username, null, null));
+        HttpResponseMessage createResponse = await Client.SendAsync(createUser);
+        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
+        Guid userId = await Seeder.GetUserIdBySubAsync(sub);
+
+        Guid eventTypeId = Guid.NewGuid();
+        Guid achievementDefinitionId = Guid.NewGuid();
+        await SeedBugReportedEventTypeAsync(eventTypeId);
+        await SeedBugReportAchievementAsync(achievementDefinitionId);
+
+        FeedbackSubmission[] feedbacks =
+        [
+            new FeedbackSubmission(
+                userId,
+                FeedbackType.Bug,
+                new FeedbackMessage("achievement flow test one"),
+                null,
+                FeedbackContextType.None,
+                null,
+                null,
+                null
+            ),
+            new FeedbackSubmission(
+                userId,
+                FeedbackType.Bug,
+                new FeedbackMessage("achievement flow test two"),
+                null,
+                FeedbackContextType.None,
+                null,
+                null,
+                null
+            ),
+        ];
+        Guid[] feedbackIds = [.. feedbacks.Select(feedback => feedback.Id)];
+        using (IServiceScope scope = _environment.Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<StackDuelDbContext>();
+            context.FeedbackSubmissions.AddRange(feedbacks);
+            await context.SaveChangesAsync();
+        }
+
+        var publisher = new RecordingMessagePublisher();
+        using (IServiceScope scope = _environment.Factory.Services.CreateScope())
+        {
+            var service = new OutboxMessagePublisherService(
+                scope.ServiceProvider.GetRequiredService<StackDuelDbContext>(),
+                scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>(),
+                publisher,
+                scope.ServiceProvider.GetRequiredService<ILogger<OutboxMessagePublisherService>>()
+            );
+            await service.PublishAvailableAsync(CancellationToken.None);
+        }
+
+        OutboxEventMessage[] publishedMessages = [.. publisher.Messages.Cast<OutboxEventMessage>()];
+        Assert.Equal(2, publishedMessages.Length);
+        Assert.Equal(1, publisher.BatchCount);
+        Assert.All(publishedMessages, message =>
+        {
+            Assert.Equal(eventTypeId, message.EventTypeId);
+            Assert.Equal("bug.reported", message.EventTypeCode);
+            Assert.Equal("FeedbackSubmission", message.AggregateType);
+        });
+        Assert.Equal(feedbackIds.Order(), publishedMessages.Select(message => message.AggregateId).Order());
+
+        using (IServiceScope scope = _environment.Factory.Services.CreateScope())
+        {
+            AchievementEventProcessor processor = scope.ServiceProvider.GetRequiredService<AchievementEventProcessor>();
+            foreach (OutboxEventMessage message in publishedMessages)
+                await processor.ProcessAsync(message, CancellationToken.None);
+        }
+
+        HttpRequestMessage statsRequest = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/user/profile/{username}/stats",
+            sub
+        );
+        HttpResponseMessage statsResponse = await Client.SendAsync(statsRequest);
+        Assert.Equal(HttpStatusCode.OK, statsResponse.StatusCode);
+        UserGameStatsDto? stats = await statsResponse.Content.ReadFromJsonAsync<UserGameStatsDto>();
+        Assert.NotNull(stats?.Stats);
+        Assert.Equal(2, stats!.Stats!.BugReportsSubmitted);
+
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT count(*) FILTER (WHERE outbox.published_at IS NOT NULL),
+                   count(*) FILTER (WHERE outbox.locked_by IS NULL),
+                   sum(outbox.attempt_count),
+                   (SELECT count(*) FROM public.achievement_event_receipts AS receipt
+                    JOIN public.outbox_messages AS event ON event.id = receipt.outbox_message_id
+                    WHERE event.event_type_id = @eventTypeId),
+                   (SELECT count(*) FROM public.user_achievements
+                    WHERE user_id = @userId AND achievement_definition_id = @achievementDefinitionId)
+            FROM public.outbox_messages AS outbox
+            WHERE outbox.event_type_id = @eventTypeId
+            """;
+        command.Parameters.AddWithValue("eventTypeId", eventTypeId);
+        command.Parameters.AddWithValue("userId", userId);
+        command.Parameters.AddWithValue("achievementDefinitionId", achievementDefinitionId);
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(2, reader.GetInt64(0));
+        Assert.Equal(2, reader.GetInt64(1));
+        Assert.Equal(2, reader.GetInt64(2));
+        Assert.Equal(2, reader.GetInt64(3));
+        Assert.Equal(1, reader.GetInt64(4));
+    }
+
+    private async Task SeedBugReportedEventTypeAsync(Guid eventTypeId)
+    {
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO public.event_types (id, code, description)
+            VALUES (@eventTypeId, 'bug.reported', 'A user submitted a bug report.')
+            """;
+        command.Parameters.AddWithValue("eventTypeId", eventTypeId);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private async Task SeedBugReportAchievementAsync(Guid achievementDefinitionId)
+    {
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO public.achievement_definitions
+                (id, code, name, description, category, tier, icon_key, is_secret, is_active,
+                 criteria_type, criteria_stat, criteria_threshold, custom_rule_key, created_at)
+            VALUES (@id, 'test-two-bugs', 'Bug reporter', 'Report two bugs', 3, 1, 'bug', false, true,
+                    0, 7, 2, null, now())
+            """;
+        command.Parameters.AddWithValue("id", achievementDefinitionId);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private sealed class RecordingMessagePublisher : IMessagePublisher
+    {
+        public List<object> Messages { get; } = [];
+
+        public int BatchCount { get; private set; }
+
+        public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default)
+            where T : class, IMessage
+        {
+            Messages.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public Task PublishBatchAsync<T>(IReadOnlyCollection<T> messages, CancellationToken cancellationToken = default)
+            where T : class, IMessage
+        {
+            BatchCount++;
+            Messages.AddRange(messages);
+            return Task.CompletedTask;
+        }
+
+        public Task<long> PublishScheduledAsync<T>(
+            T message,
+            DateTimeOffset scheduledEnqueueTimeUtc,
+            CancellationToken cancellationToken = default
+        )
+            where T : class, IMessage => Task.FromResult(0L);
+
+        public Task CancelScheduledAsync<T>(long sequenceNumber, CancellationToken cancellationToken = default)
+            where T : class, IMessage => Task.CompletedTask;
+    }
+}
