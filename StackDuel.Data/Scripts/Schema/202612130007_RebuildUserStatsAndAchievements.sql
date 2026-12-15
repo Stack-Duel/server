@@ -41,7 +41,10 @@ solve_streak_stats AS (
 	SELECT
 		user_id,
 		max(days)::integer AS longest_solve_streak,
-		(array_agg(days ORDER BY last_day DESC))[1]::integer AS current_solve_streak,
+		CASE
+			WHEN max(last_day) >= current_date - 1 THEN (array_agg(days ORDER BY last_day DESC))[1]::integer
+			ELSE 0
+		END AS current_solve_streak,
 		max(last_day) AS last_solve_date_utc
 	FROM solve_streak_runs
 	GROUP BY user_id

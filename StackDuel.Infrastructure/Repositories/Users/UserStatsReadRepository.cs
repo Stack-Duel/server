@@ -20,7 +20,7 @@ internal sealed class UserStatsReadRepository(StackDuelDbContext context) : IUse
                 stats.AcceptedSolveCount,
                 stats.DistinctDifficultiesSolved,
                 stats.DistinctLanguagesUsed,
-                stats.CurrentSolveStreak,
+                stats.SolveStreakActiveOn(DateOnly.FromDateTime(DateTime.UtcNow)),
                 stats.LongestSolveStreak,
                 stats.LastSolveDateUtc,
                 stats.GamesPlayed,

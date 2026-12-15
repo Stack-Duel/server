@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
@@ -9,8 +10,24 @@ using StackDuel.Application;
 using StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
 using StackDuel.Application.Pagination;
 using StackDuel.Application.Problems.Dtos;
-using StackDuel.Application.Services.Problems;
-using StackDuel.Application.Services.Submissions;
+using StackDuel.Application.Commands.Problems.AddProblemSetup;
+using StackDuel.Application.Commands.Problems.CreateDraftProblem;
+using StackDuel.Application.Commands.Problems.SetProblemGenerationParameters;
+using StackDuel.Application.Commands.Problems.SetProblemReaction;
+using StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
+using StackDuel.Application.Commands.Problems.SubmitProblemForValidation;
+using StackDuel.Application.Commands.Problems.UpdateProblem;
+using StackDuel.Application.Commands.Problems.UpsertProblemSetupReferenceSolution;
+using StackDuel.Application.Queries.Problems.GetAdminProblemDetail;
+using StackDuel.Application.Queries.Problems.GetAdminProblemsPageable;
+using StackDuel.Application.Queries.Problems.GetMyProblems;
+using StackDuel.Application.Queries.Problems.GetMyProblemsMetadata;
+using StackDuel.Application.Queries.Problems.GetProblemById;
+using StackDuel.Application.Queries.Problems.GetProblemBySlug;
+using StackDuel.Application.Queries.Problems.GetProblemReactionSummary;
+using StackDuel.Application.Queries.Problems.GetProblemSetup;
+using StackDuel.Application.Queries.Problems.GetProblemsPageable;
+using StackDuel.Application.Queries.Submissions.GetSubmissionsByProblemSlug;
 using StackDuel.Application.Submissions.Dtos;
 using StackDuel.Domain.Authorization.Rbac;
 using StackDuel.Domain.TestCaseGeneration.ValueObjects;
@@ -21,8 +38,7 @@ namespace StackDuel.Api.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
 public sealed class ProblemController(
-    IProblemService problemService,
-    ISubmissionService submissionService,
+    IMediator mediator,
     UserContext userContext
 ) : ControllerBase
 {
@@ -34,7 +50,7 @@ public sealed class ProblemController(
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await problemService.GetProblemWithSetupsBySlug(slug, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetProblemBySlugQuery(slug), cancellationToken));
     }
 
     [HttpGet("by-id/{id:guid}")]
@@ -47,7 +63,7 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.GetProblemWithSetupsById(id, gameId, userContext.User?.Id, cancellationToken)
+            await mediator.Send(new GetProblemByIdQuery(id, gameId, userContext.User?.Id), cancellationToken)
         );
     }
 
@@ -59,14 +75,16 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.GetProblemsPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                query.Search,
+            await mediator.Send(
+                    new GetProblemsPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    query.Search
+                    ),
                 cancellationToken
             )
         );
@@ -84,17 +102,19 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.GetMyProblemsPageableAsync(
-                new GetMyProblemsInput(
-                    new PaginationRequest
-                    {
-                        Page = query.Page,
-                        Size = query.Size,
-                        Timestamp = query.Timestamp,
-                    },
-                    query.Statuses ?? [],
-                    query.Search
-                ),
+            await mediator.Send(
+                    new GetMyProblemsQuery(
+                    new GetMyProblemsInput(
+                        new PaginationRequest
+                        {
+                            Page = query.Page,
+                            Size = query.Size,
+                            Timestamp = query.Timestamp,
+                        },
+                        query.Statuses ?? [],
+                        query.Search
+                    )
+                    ),
                 cancellationToken
             )
         );
@@ -108,7 +128,7 @@ public sealed class ProblemController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<MyProblemsMetadataDto>> GetMyProblemsMetadata(CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await problemService.GetMyProblemsMetadataAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetMyProblemsMetadataQuery(), cancellationToken));
     }
 
     [HttpGet("{slug}/setup")]
@@ -121,7 +141,7 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.GetProblemSetupAsync(slug, languageVersionId, cancellationToken)
+            await mediator.Send(new GetProblemSetupQuery(slug, languageVersionId), cancellationToken)
         );
     }
 
@@ -137,14 +157,16 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.GetAdminProblemsPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                query.Search,
+            await mediator.Send(
+                    new GetAdminProblemsPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    query.Search
+                    ),
                 cancellationToken
             )
         );
@@ -162,7 +184,7 @@ public sealed class ProblemController(
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await problemService.GetAdminProblemDetailAsync(problemId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetAdminProblemDetailQuery(problemId), cancellationToken));
     }
 
     [HttpPut("admin/{problemId:guid}")]
@@ -180,15 +202,17 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.UpdateProblemAsync(
-                problemId,
-                request.Title,
-                request.Question,
-                request.Difficulty,
-                request.TimeLimitMs,
-                request.MemoryLimitMb,
-                request.Tags,
-                request.Status,
+            await mediator.Send(
+                    new UpdateProblemCommand(
+                    problemId,
+                    request.Title,
+                    request.Question,
+                    request.Difficulty,
+                    request.TimeLimitMs,
+                    request.MemoryLimitMb,
+                    request.Tags,
+                    request.Status
+                    ),
                 cancellationToken
             )
         );
@@ -208,16 +232,18 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.CreateDraftProblemAsync(
-                new CreateDraftProblemInput(
-                    request.Title,
-                    request.Question,
-                    request.Tags,
-                    request.Difficulty,
-                    request.TimeLimitMs,
-                    request.MemoryLimitMb,
-                    request.TrackId
-                ),
+            await mediator.Send(
+                    new CreateDraftProblemCommand(
+                    new CreateDraftProblemInput(
+                        request.Title,
+                        request.Question,
+                        request.Tags,
+                        request.Difficulty,
+                        request.TimeLimitMs,
+                        request.MemoryLimitMb,
+                        request.TrackId
+                    )
+                    ),
                 cancellationToken
             )
         );
@@ -238,7 +264,7 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.AddProblemSetupAsync(problemId, request.LanguageVersionId, cancellationToken)
+            await mediator.Send(new AddProblemSetupCommand(problemId, request.LanguageVersionId), cancellationToken)
         );
     }
 
@@ -257,12 +283,14 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.UpsertProblemSetupReferenceSolutionAsync(
-                problemId,
-                request.LanguageVersionId,
-                request.InitialCode,
-                request.FunctionName,
-                request.ReferenceSolutionCode,
+            await mediator.Send(
+                    new UpsertProblemSetupReferenceSolutionCommand(
+                    problemId,
+                    request.LanguageVersionId,
+                    request.InitialCode,
+                    request.FunctionName,
+                    request.ReferenceSolutionCode
+                    ),
                 cancellationToken
             )
         );
@@ -296,12 +324,14 @@ public sealed class ProblemController(
         ];
 
         return this.ToActionResult(
-            await problemService.SetProblemGenerationParametersAsync(
-                problemId,
-                parameters,
-                request.OutputValueType,
-                request.TargetCaseCount,
-                request.Seed,
+            await mediator.Send(
+                    new SetProblemGenerationParametersCommand(
+                    problemId,
+                    parameters,
+                    request.OutputValueType,
+                    request.TargetCaseCount,
+                    request.Seed
+                    ),
                 cancellationToken
             )
         );
@@ -332,7 +362,7 @@ public sealed class ProblemController(
         ];
 
         return this.ToActionResult(
-            await problemService.SetProblemSampleTestCasesAsync(problemId, testCases, cancellationToken)
+            await mediator.Send(new SetProblemSampleTestCasesCommand(problemId, testCases), cancellationToken)
         );
     }
 
@@ -346,7 +376,7 @@ public sealed class ProblemController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> SubmitForValidation(Guid problemId, CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await problemService.SubmitProblemForValidationAsync(problemId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new SubmitProblemForValidationCommand(problemId), cancellationToken));
     }
 
     [HttpGet("{problemId:guid}/reaction")]
@@ -358,7 +388,7 @@ public sealed class ProblemController(
     )
     {
         return this.ToActionResult(
-            await problemService.GetProblemReactionSummaryAsync(problemId, userContext.User?.Id, cancellationToken)
+            await mediator.Send(new GetProblemReactionSummaryQuery(problemId, userContext.User?.Id), cancellationToken)
         );
     }
 
@@ -377,10 +407,12 @@ public sealed class ProblemController(
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await problemService.SetProblemReactionAsync(
-                problemId,
-                userContext.User.Id,
-                request.ReactionTypeKey,
+            await mediator.Send(
+                    new SetProblemReactionCommand(
+                    problemId,
+                    userContext.User.Id,
+                    request.ReactionTypeKey
+                    ),
                 cancellationToken
             )
         );
@@ -405,17 +437,19 @@ public sealed class ProblemController(
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await submissionService.GetSubmissionsByProblemSlugAsync(
-                slug,
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                userContext.User.Id,
-                query.Type,
-                query.SortBy,
+            await mediator.Send(
+                    new GetSubmissionsByProblemSlugQuery(
+                    slug,
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    userContext.User.Id,
+                    query.Type,
+                    query.SortBy
+                    ),
                 cancellationToken
             )
         );

@@ -139,6 +139,172 @@ public sealed class OutboxMessagePublisherTests : ApiIntegrationTestBase
         Assert.Equal(1, reader.GetInt64(4));
     }
 
+    [Fact]
+    public async Task PublishAvailableAsync_ClaimLeaseExpiresDuringPublish_DoesNotFailTheJob()
+    {
+        Guid userId = await CreateUserAsync();
+        Guid eventTypeId = Guid.NewGuid();
+        await SeedBugReportedEventTypeAsync(eventTypeId);
+        await AddBugReportAsync(userId, "lease expiry test");
+
+        LeaseStealingMessagePublisher publisher = new(_environment.ConnectionString);
+        using (IServiceScope scope = _environment.Factory.Services.CreateScope())
+        {
+            var service = new OutboxMessagePublisherService(
+                scope.ServiceProvider.GetRequiredService<StackDuelDbContext>(),
+                scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>(),
+                publisher,
+                scope.ServiceProvider.GetRequiredService<ILogger<OutboxMessagePublisherService>>()
+            );
+
+            await service.PublishAvailableAsync(CancellationToken.None);
+        }
+
+        Assert.Single(publisher.Messages);
+
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT count(*) FILTER (WHERE published_at IS NULL)
+            FROM public.outbox_messages
+            WHERE event_type_id = @eventTypeId
+            """;
+        command.Parameters.AddWithValue("eventTypeId", eventTypeId);
+
+        Assert.Equal(1L, await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_OutboxRowAlreadyExistsForTheAggregate_DropsTheDuplicateAndCommitsTheRest()
+    {
+        Guid userId = await CreateUserAsync();
+        Guid eventTypeId = Guid.NewGuid();
+        await SeedBugReportedEventTypeAsync(eventTypeId);
+
+        FeedbackSubmission feedback = await AddBugReportAsync(userId, "duplicate outbox test");
+        FeedbackSubmission second = await AddBugReportAsync(userId, "second bug report");
+
+        using (IServiceScope scope = _environment.Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<StackDuelDbContext>();
+            context.OutboxMessages.Add(
+                new OutboxMessage(eventTypeId, "FeedbackSubmission", feedback.Id, new { }, DateTime.UtcNow)
+            );
+            context.FeedbackSubmissions.Add(
+                new FeedbackSubmission(
+                    userId,
+                    FeedbackType.General,
+                    new FeedbackMessage("saved alongside the duplicate"),
+                    null,
+                    FeedbackContextType.None,
+                    null,
+                    null,
+                    null
+                )
+            );
+
+            await context.SaveChangesAsync();
+        }
+
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT (SELECT count(*) FROM public.outbox_messages
+                    WHERE event_type_id = @eventTypeId AND aggregate_id = @aggregateId),
+                   (SELECT count(*) FROM public.feedback_submissions WHERE user_id = @userId)
+            """;
+        command.Parameters.AddWithValue("eventTypeId", eventTypeId);
+        command.Parameters.AddWithValue("aggregateId", feedback.Id);
+        command.Parameters.AddWithValue("userId", userId);
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(1, reader.GetInt64(0));
+        Assert.Equal(3, reader.GetInt64(1));
+        Assert.NotEqual(Guid.Empty, second.Id);
+    }
+
+    private async Task<Guid> CreateUserAsync()
+    {
+        string sub = $"sub-achievement-{Guid.NewGuid():N}";
+        HttpRequestMessage createUser = AuthenticatedRequest(HttpMethod.Put, "/api/v1/user", sub);
+        createUser.Content = JsonContent.Create(
+            new UpsertUserRequest($"ach{Guid.NewGuid():N}"[..20], null, null)
+        );
+        HttpResponseMessage createResponse = await Client.SendAsync(createUser);
+        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
+
+        return await Seeder.GetUserIdBySubAsync(sub);
+    }
+
+    private async Task<FeedbackSubmission> AddBugReportAsync(Guid userId, string message)
+    {
+        FeedbackSubmission feedback = new(
+            userId,
+            FeedbackType.Bug,
+            new FeedbackMessage(message),
+            null,
+            FeedbackContextType.None,
+            null,
+            null,
+            null
+        );
+
+        using IServiceScope scope = _environment.Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<StackDuelDbContext>();
+        context.FeedbackSubmissions.Add(feedback);
+        await context.SaveChangesAsync();
+
+        return feedback;
+    }
+
+    private sealed class LeaseStealingMessagePublisher(string connectionString) : IMessagePublisher
+    {
+        public List<object> Messages { get; } = [];
+
+        public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default)
+            where T : class, IMessage
+        {
+            Messages.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public async Task PublishBatchAsync<T>(
+            IReadOnlyCollection<T> messages,
+            CancellationToken cancellationToken = default
+        )
+            where T : class, IMessage
+        {
+            Messages.AddRange(messages);
+            await StealTheLeaseAsync(cancellationToken);
+        }
+
+        public Task<long> PublishScheduledAsync<T>(
+            T message,
+            DateTimeOffset scheduledEnqueueTimeUtc,
+            CancellationToken cancellationToken = default
+        )
+            where T : class, IMessage => Task.FromResult(0L);
+
+        public Task CancelScheduledAsync<T>(long sequenceNumber, CancellationToken cancellationToken = default)
+            where T : class, IMessage => Task.CompletedTask;
+
+        private async Task StealTheLeaseAsync(CancellationToken cancellationToken)
+        {
+            await using NpgsqlConnection connection = new(connectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using NpgsqlCommand command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE public.outbox_messages
+                SET locked_by = 'another-instance', locked_until = now() + interval '5 minutes'
+                WHERE published_at IS NULL AND locked_by IS NOT NULL
+                """;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
     private async Task SeedBugReportedEventTypeAsync(Guid eventTypeId)
     {
         await using NpgsqlConnection connection = new(_environment.ConnectionString);

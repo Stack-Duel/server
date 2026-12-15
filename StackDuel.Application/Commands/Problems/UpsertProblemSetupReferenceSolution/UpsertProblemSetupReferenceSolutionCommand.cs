@@ -4,7 +4,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Problems.UpsertProblemSetupReferenceSolution;
 
-internal sealed record UpsertProblemSetupReferenceSolutionCommand(
+public sealed record UpsertProblemSetupReferenceSolutionCommand(
     Guid ProblemId,
     Guid LanguageVersionId,
     string InitialCode,

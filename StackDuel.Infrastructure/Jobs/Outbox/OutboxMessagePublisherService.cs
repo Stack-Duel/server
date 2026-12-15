@@ -74,9 +74,7 @@ internal sealed partial class OutboxMessagePublisherService(
             );
 
         if (updated != batch.Count)
-            throw new InvalidOperationException(
-                $"Expected to mark {batch.Count} claimed outbox messages as published, but updated {updated}."
-            );
+            LogExpiredClaimOnPublishedBatch(batch.Count - updated, batch.Count);
     }
 
     private async Task ReleaseBatchForRetryAsync(
@@ -103,6 +101,12 @@ internal sealed partial class OutboxMessagePublisherService(
                 cancellationToken
             );
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Published {OutboxMessageCount} outbox messages but the claim lease had expired for {ExpiredCount} of them; they will be published again"
+    )]
+    private partial void LogExpiredClaimOnPublishedBatch(int expiredCount, int outboxMessageCount);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Published {OutboxMessageCount} outbox messages")]
     private partial void LogPublishedBatch(int outboxMessageCount);

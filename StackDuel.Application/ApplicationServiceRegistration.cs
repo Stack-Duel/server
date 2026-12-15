@@ -7,18 +7,8 @@ using StackDuel.Application.Events;
 using StackDuel.Application.Games;
 using StackDuel.Application.Problems;
 using StackDuel.Application.ProblemValidation;
-using StackDuel.Application.Services.Audit;
-using StackDuel.Application.Services.Campaigns;
-using StackDuel.Application.Services.DailyChallenges;
-using StackDuel.Application.Services.Dashboard;
 using StackDuel.Application.Services.FeatureFlags;
-using StackDuel.Application.Services.Feedback;
-using StackDuel.Application.Services.Games;
-using StackDuel.Application.Services.Groups;
-using StackDuel.Application.Services.Languages;
-using StackDuel.Application.Services.Leaderboards;
 using StackDuel.Application.Services.Problems;
-using StackDuel.Application.Services.Submissions;
 using StackDuel.Application.Services.Users;
 using StackDuel.Application.Submissions;
 using StackDuel.Domain.Feedback.Entities;
@@ -81,28 +71,12 @@ public static class ApplicationServiceRegistration
 
     private static IServiceCollection AddServices(this IServiceCollection services)
     {
-        services.AddScoped<IGameService, GameService>();
-        services.AddScoped<ILeaderboardService, LeaderboardService>();
-        services.AddScoped<IGroupService, GroupService>();
-        services.AddScoped<ILanguageService, LanguageService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUsernameGeneratorService, UsernameGeneratorService>();
-        services.AddScoped<IProblemService, ProblemService>();
         services.AddScoped<ISlugService, SlugService>();
         services.AddScoped<IProblemLimitService, ProblemLimitService>();
         services.AddScoped<IProblemTrackLanguagePolicy, ProblemTrackLanguagePolicy>();
-        services.AddScoped<IProblemPoolService, ProblemPoolService>();
-        services.AddScoped<IRequiredProblemLanguageAdminService, RequiredProblemLanguageAdminService>();
-        services.AddScoped<ICampaignService, CampaignService>();
-        services.AddScoped<ISubmissionService, SubmissionService>();
-        services.AddScoped<IFeedbackService, FeedbackService>();
-        services.AddScoped<IDashboardService, DashboardService>();
-        services.AddScoped<IDailyChallengeService, DailyChallengeService>();
-        services.AddScoped<IFeatureFlagService, FeatureFlagService>();
         services.AddScoped<IFeatureFlagResolutionService, FeatureFlagResolutionService>();
-        services.AddScoped<IFeatureFlagAdminService, FeatureFlagAdminService>();
-        services.AddScoped<IAuditLogService, AuditLogService>();
-        services.AddScoped<IStudioProblemService, StudioProblemService>();
 
         foreach (string gameModeKey in new[] { "solo_rush", "duel", "ffa" })
         {

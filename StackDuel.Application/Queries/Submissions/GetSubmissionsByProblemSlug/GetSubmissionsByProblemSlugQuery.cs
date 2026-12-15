@@ -4,7 +4,7 @@ using StackDuel.Application.Submissions.Dtos;
 
 namespace StackDuel.Application.Queries.Submissions.GetSubmissionsByProblemSlug;
 
-internal sealed record GetSubmissionsByProblemSlugQuery(
+public sealed record GetSubmissionsByProblemSlugQuery(
     string ProblemSlug,
     PaginationRequest PaginationRequest,
     Guid? UserId,

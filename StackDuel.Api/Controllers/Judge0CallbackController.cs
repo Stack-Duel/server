@@ -1,10 +1,11 @@
 using Ardalis.Result.AspNetCore;
 using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.RateLimiting;
-using StackDuel.Application.Services.Submissions;
+using StackDuel.Application.Commands.Submissions.ReceiveJudge0Callback;
 
 namespace StackDuel.Api.Controllers;
 
@@ -12,7 +13,7 @@ namespace StackDuel.Api.Controllers;
 [Route("api/v{version:apiVersion}/judge0")]
 [AllowAnonymous]
 [EnableRateLimiting(WellKnownPolicies.Judge0Callback)]
-public sealed class Judge0CallbackController(ISubmissionService submissionService) : ControllerBase
+public sealed class Judge0CallbackController(IMediator mediator) : ControllerBase
 {
     [HttpPut("callback")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -21,5 +22,5 @@ public sealed class Judge0CallbackController(ISubmissionService submissionServic
         [FromQuery(Name = "key")] string? key,
         [FromQuery] Guid submissionId,
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await submissionService.ReceiveJudge0CallbackAsync(key, submissionId, cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new ReceiveJudge0CallbackCommand(key, submissionId), cancellationToken));
 }

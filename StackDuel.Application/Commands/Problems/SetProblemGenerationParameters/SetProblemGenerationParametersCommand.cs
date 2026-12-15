@@ -5,7 +5,7 @@ using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 
 namespace StackDuel.Application.Commands.Problems.SetProblemGenerationParameters;
 
-internal sealed record SetProblemGenerationParametersCommand(
+public sealed record SetProblemGenerationParametersCommand(
     Guid ProblemId,
     IReadOnlyList<GenerationParameterSpec> Parameters,
     string OutputValueType,

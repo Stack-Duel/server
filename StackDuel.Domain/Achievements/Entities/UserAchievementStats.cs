@@ -36,8 +36,17 @@ public sealed class UserAchievementStats : Entity
         LongestWinStreak = calculated.LongestWinStreak;
         BugReportsSubmitted = calculated.BugReportsSubmitted;
 
-        foreach (UserAchievementStatLanguage language in calculated._languages)
-            RecordLanguageUsed(language.LanguageId);
+        ReplaceLanguagesWith(calculated._languages);
+    }
+
+    private void ReplaceLanguagesWith(IReadOnlyCollection<UserAchievementStatLanguage> calculatedLanguages)
+    {
+        HashSet<Guid> calculatedLanguageIds = [.. calculatedLanguages.Select(language => language.LanguageId)];
+
+        _languages.RemoveAll(language => !calculatedLanguageIds.Contains(language.LanguageId));
+
+        foreach (Guid languageId in calculatedLanguageIds)
+            RecordLanguageUsed(languageId);
     }
 
     public void RecordAcceptedSolve(DifficultyTier difficulty, DateOnly solvedOnUtc)
@@ -96,14 +105,20 @@ public sealed class UserAchievementStats : Entity
             _ => throw new ArgumentOutOfRangeException(nameof(stat), stat, null),
         };
 
+    public int SolveStreakActiveOn(DateOnly todayUtc) =>
+        LastSolveDateUtc.HasValue && LastSolveDateUtc.Value >= todayUtc.AddDays(-1) ? CurrentSolveStreak : 0;
+
+    public void ExpireSolveStreakNotActiveOn(DateOnly todayUtc) => CurrentSolveStreak = SolveStreakActiveOn(todayUtc);
+
     private void UpdateSolveStreak(DateOnly solvedOnUtc)
     {
-        if (LastSolveDateUtc is { } last)
+        if (LastSolveDateUtc.HasValue)
         {
-            if (solvedOnUtc <= last)
+            DateOnly lastSolve = LastSolveDateUtc.Value;
+            if (solvedOnUtc <= lastSolve)
                 return;
 
-            CurrentSolveStreak = solvedOnUtc == last.AddDays(1) ? CurrentSolveStreak + 1 : 1;
+            CurrentSolveStreak = solvedOnUtc == lastSolve.AddDays(1) ? CurrentSolveStreak + 1 : 1;
         }
         else
         {

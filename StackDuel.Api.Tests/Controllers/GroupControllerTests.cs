@@ -1,26 +1,27 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Application.Groups.Dtos;
-using StackDuel.Application.Services.Groups;
+using StackDuel.Application.Queries.Groups.GetGroups;
 
 namespace StackDuel.Api.Tests.Controllers;
 
 public class GroupControllerTests
 {
     [Fact]
-    public async Task GetGroups_ReturnsTheServicesGroups()
+    public async Task GetGroups_ReturnsTheGroupsFromTheQuery()
     {
         List<GroupDto> groups = [new(Guid.NewGuid(), "admin")];
-        Mock<IGroupService> service = new();
-        service
-            .Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetGroupsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<GroupDto>>.Success(groups));
 
         ActionResult<IReadOnlyList<GroupDto>> result = await ControllerAssert
-            .WithHttpContext(new GroupController(service.Object))
+            .WithHttpContext(new GroupController(mediator.Object))
             .GetGroups(CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf(result));
@@ -31,13 +32,13 @@ public class GroupControllerTests
     public async Task GetGroups_PassesTheCancellationTokenThrough()
     {
         using CancellationTokenSource cts = new();
-        Mock<IGroupService> service = new();
-        service
-            .Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetGroupsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<GroupDto>>.Success([]));
 
-        await ControllerAssert.WithHttpContext(new GroupController(service.Object)).GetGroups(cts.Token);
+        await ControllerAssert.WithHttpContext(new GroupController(mediator.Object)).GetGroups(cts.Token);
 
-        service.Verify(x => x.GetAllAsync(cts.Token), Times.Once);
+        mediator.Verify(x => x.Send(It.IsAny<GetGroupsQuery>(), cts.Token), Times.Once);
     }
 }

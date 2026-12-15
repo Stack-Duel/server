@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
 using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
@@ -8,7 +9,9 @@ using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.DailyChallenge;
 using StackDuel.Application;
 using StackDuel.Application.DailyChallenges.Dtos;
-using StackDuel.Application.Services.DailyChallenges;
+using StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge;
+using StackDuel.Application.Queries.DailyChallenges.GetTodaysDailyChallenge;
+using StackDuel.Application.Queries.DailyChallenges.GetUpcomingDailyChallenges;
 using StackDuel.Domain.Authorization.Rbac;
 
 namespace StackDuel.Api.Controllers;
@@ -16,7 +19,7 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class DailyChallengeController(IDailyChallengeService dailyChallengeService, UserContext userContext)
+public sealed class DailyChallengeController(IMediator mediator, UserContext userContext)
     : ControllerBase
 {
     [HttpGet("today")]
@@ -30,7 +33,7 @@ public sealed class DailyChallengeController(IDailyChallengeService dailyChallen
             return this.ToActionResult(Result<TodaysDailyChallengeDto>.Unauthorized());
 
         return this.ToActionResult(
-            await dailyChallengeService.GetTodaysChallengeAsync(userContext.User.Id, cancellationToken)
+            await mediator.Send(new GetTodaysDailyChallengeQuery(userContext.User.Id), cancellationToken)
         );
     }
 
@@ -44,7 +47,7 @@ public sealed class DailyChallengeController(IDailyChallengeService dailyChallen
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await dailyChallengeService.GetUpcomingChallengesAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetUpcomingDailyChallengesQuery(), cancellationToken));
     }
 
     [HttpPut("admin/{date}")]
@@ -62,7 +65,7 @@ public sealed class DailyChallengeController(IDailyChallengeService dailyChallen
     )
     {
         return this.ToActionResult(
-            await dailyChallengeService.UpdateChallengeAsync(date, request.ProblemId, cancellationToken)
+            await mediator.Send(new UpdateDailyChallengeCommand(date, request.ProblemId), cancellationToken)
         );
     }
 }

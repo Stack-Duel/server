@@ -1,42 +1,36 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Api.Requests.Leaderboard;
 using StackDuel.Application.Leaderboards.Dtos;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Leaderboards;
+using StackDuel.Application.Queries.Leaderboards.GetLeaderboard;
+using StackDuel.Application.Queries.Leaderboards.GetMyLeaderboardEntry;
 
 namespace StackDuel.Api.Tests.Controllers;
 
 public class LeaderboardControllerTests
 {
-    private static Mock<ILeaderboardService> ServiceReturningPage(PageResult<LeaderboardEntryDto>? page = null)
+    private static Mock<IMediator> MediatorReturningPage(PageResult<LeaderboardEntryDto>? page = null)
     {
-        Mock<ILeaderboardService> service = new();
-        service
-            .Setup(x =>
-                x.GetLeaderboardAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<int>(),
-                    It.IsAny<PaginationRequest>(),
-                    It.IsAny<Guid?>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetLeaderboardQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 Result<PageResult<LeaderboardEntryDto>>.Success(page ?? ControllerAssert.Page<LeaderboardEntryDto>())
             );
-        return service;
+        return mediator;
     }
 
     [Fact]
-    public async Task GetLeaderboard_ReturnsTheServicesPage()
+    public async Task GetLeaderboard_ReturnsThePageFromTheQuery()
     {
         PageResult<LeaderboardEntryDto> page = ControllerAssert.Page<LeaderboardEntryDto>();
         LeaderboardController controller = ControllerAssert.WithHttpContext(
-            new LeaderboardController(ServiceReturningPage(page).Object, ControllerAssert.AnonymousContext())
+            new LeaderboardController(MediatorReturningPage(page).Object, ControllerAssert.AnonymousContext())
         );
 
         ActionResult<PageResult<LeaderboardEntryDto>> result = await controller.GetLeaderboard(
@@ -51,20 +45,22 @@ public class LeaderboardControllerTests
     [Fact]
     public async Task GetLeaderboard_ForwardsTheQueryStringParameters()
     {
-        Mock<ILeaderboardService> service = ServiceReturningPage();
+        Mock<IMediator> mediator = MediatorReturningPage();
         LeaderboardController controller = ControllerAssert.WithHttpContext(
-            new LeaderboardController(service.Object, ControllerAssert.AnonymousContext())
+            new LeaderboardController(mediator.Object, ControllerAssert.AnonymousContext())
         );
 
         await controller.GetLeaderboard(new GetLeaderboardRequest("solo-rush", 600, 2, 25), CancellationToken.None);
 
-        service.Verify(
+        mediator.Verify(
             x =>
-                x.GetLeaderboardAsync(
-                    "solo-rush",
-                    600,
-                    It.Is<PaginationRequest>(p => p.Page == 2 && p.Size == 25),
-                    It.IsAny<Guid?>(),
+                x.Send(
+                    It.Is<GetLeaderboardQuery>(q =>
+                        q.GameModeKey == "solo-rush"
+                        && q.TimeLimitInSeconds == 600
+                        && q.PaginationRequest.Page == 2
+                        && q.PaginationRequest.Size == 25
+                    ),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
@@ -74,20 +70,17 @@ public class LeaderboardControllerTests
     [Fact]
     public async Task GetLeaderboard_Anonymously_AsksWithoutARequestingUser()
     {
-        Mock<ILeaderboardService> service = ServiceReturningPage();
+        Mock<IMediator> mediator = MediatorReturningPage();
         LeaderboardController controller = ControllerAssert.WithHttpContext(
-            new LeaderboardController(service.Object, ControllerAssert.AnonymousContext())
+            new LeaderboardController(mediator.Object, ControllerAssert.AnonymousContext())
         );
 
         await controller.GetLeaderboard(new GetLeaderboardRequest("duel", 300, 1, 20), CancellationToken.None);
 
-        service.Verify(
+        mediator.Verify(
             x =>
-                x.GetLeaderboardAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<int>(),
-                    It.IsAny<PaginationRequest>(),
-                    null,
+                x.Send(
+                    It.Is<GetLeaderboardQuery>(q => q.RequestedByUserId == null),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
@@ -98,20 +91,17 @@ public class LeaderboardControllerTests
     public async Task GetLeaderboard_SignedIn_PassesTheCallersUserIdSoTheirRowCanBeMarked()
     {
         Guid userId = Guid.NewGuid();
-        Mock<ILeaderboardService> service = ServiceReturningPage();
+        Mock<IMediator> mediator = MediatorReturningPage();
         LeaderboardController controller = ControllerAssert.WithHttpContext(
-            new LeaderboardController(service.Object, ControllerAssert.AuthenticatedContext(userId))
+            new LeaderboardController(mediator.Object, ControllerAssert.AuthenticatedContext(userId))
         );
 
         await controller.GetLeaderboard(new GetLeaderboardRequest("duel", 300, 1, 20), CancellationToken.None);
 
-        service.Verify(
+        mediator.Verify(
             x =>
-                x.GetLeaderboardAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<int>(),
-                    It.IsAny<PaginationRequest>(),
-                    userId,
+                x.Send(
+                    It.Is<GetLeaderboardQuery>(q => q.RequestedByUserId == userId),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
@@ -121,9 +111,9 @@ public class LeaderboardControllerTests
     [Fact]
     public async Task GetMyLeaderboardEntry_Anonymously_IsUnauthorizedAndNeverCallsTheService()
     {
-        Mock<ILeaderboardService> service = new();
+        Mock<IMediator> mediator = new();
         LeaderboardController controller = ControllerAssert.WithHttpContext(
-            new LeaderboardController(service.Object, ControllerAssert.AnonymousContext())
+            new LeaderboardController(mediator.Object, ControllerAssert.AnonymousContext())
         );
 
         ActionResult<MyLeaderboardEntryDto> result = await controller.GetMyLeaderboardEntry(
@@ -132,9 +122,9 @@ public class LeaderboardControllerTests
         );
 
         Assert.Equal(StatusCodes.Status401Unauthorized, ControllerAssert.StatusCodeOf(result));
-        service.Verify(
+        mediator.Verify(
             x =>
-                x.GetMyEntryAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+                x.Send(It.IsAny<GetMyLeaderboardEntryQuery>(), It.IsAny<CancellationToken>()),
             Times.Never
         );
     }
@@ -143,14 +133,12 @@ public class LeaderboardControllerTests
     public async Task GetMyLeaderboardEntry_SignedIn_AsksForThatUsersEntry()
     {
         Guid userId = Guid.NewGuid();
-        Mock<ILeaderboardService> service = new();
-        service
-            .Setup(x =>
-                x.GetMyEntryAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())
-            )
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetMyLeaderboardEntryQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<MyLeaderboardEntryDto>.NotFound());
         LeaderboardController controller = ControllerAssert.WithHttpContext(
-            new LeaderboardController(service.Object, ControllerAssert.AuthenticatedContext(userId))
+            new LeaderboardController(mediator.Object, ControllerAssert.AuthenticatedContext(userId))
         );
 
         ActionResult<MyLeaderboardEntryDto> result = await controller.GetMyLeaderboardEntry(
@@ -159,6 +147,15 @@ public class LeaderboardControllerTests
         );
 
         Assert.Equal(StatusCodes.Status404NotFound, ControllerAssert.StatusCodeOf(result));
-        service.Verify(x => x.GetMyEntryAsync("duel", 300, userId, It.IsAny<CancellationToken>()), Times.Once);
+        mediator.Verify(
+            x =>
+                x.Send(
+                    It.Is<GetMyLeaderboardEntryQuery>(q =>
+                        q.GameModeKey == "duel" && q.TimeLimitInSeconds == 300 && q.UserId == userId
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
     }
 }

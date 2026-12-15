@@ -1,10 +1,25 @@
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
 using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.Problem;
+using StackDuel.Application.Commands.Problems.AddProblemSetup;
+using StackDuel.Application.Commands.Problems.CancelProblemValidation;
+using StackDuel.Application.Commands.Problems.CreateDraftProblem;
+using StackDuel.Application.Commands.Problems.DeleteProblem;
+using StackDuel.Application.Commands.Problems.RemoveProblemSetup;
+using StackDuel.Application.Commands.Problems.SetProblemGenerationParameters;
+using StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
+using StackDuel.Application.Commands.Problems.SubmitProblemForValidation;
+using StackDuel.Application.Commands.Problems.UpdateProblem;
+using StackDuel.Application.Commands.Problems.UpsertProblemSetupReferenceSolution;
 using StackDuel.Application;
+using StackDuel.Application.Queries.StudioProblems.GetInitialStudioProblemSetups;
+using StackDuel.Application.Queries.StudioProblems.GetStudioProblemById;
+using StackDuel.Application.Queries.StudioProblems.GetStudioProblemDeletionImpact;
+using StackDuel.Application.Queries.StudioProblems.GetStudioProblemSetups;
 using StackDuel.Application.Commands.Problems.DeleteProblem;
 using StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
 using StackDuel.Application.Problems.Dtos;
@@ -19,7 +34,7 @@ namespace StackDuel.Api.Controllers;
 [EnableRateLimiting(WellKnownPolicies.General)]
 [RequireUser]
 [RequirePermission(WellKnownAuthorization.ReadStudioProblemsPermission)]
-public sealed class StudioProblemController(IStudioProblemService studioProblemService, UserContext userContext)
+public sealed class StudioProblemController(IMediator mediator, UserContext userContext)
     : ControllerBase
 {
     [HttpGet("{id:guid}")]
@@ -30,7 +45,7 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     public async Task<ActionResult<StudioProblemDetailsDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return this.ToActionResult(
-            await studioProblemService.GetStudioProblemByIdAsync(id, userContext.User!.Id, cancellationToken)
+            await mediator.Send(new GetStudioProblemByIdQuery(id, userContext.User!.Id), cancellationToken)
         );
     }
 
@@ -42,7 +57,7 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await studioProblemService.GetInitialStudioProblemSetupAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetInitialStudioProblemSetupsQuery(), cancellationToken));
     }
 
     [HttpGet("{id:guid}/setups")]
@@ -56,7 +71,7 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.GetStudioProblemDetailSetupsAsync(id, userContext.User!.Id, cancellationToken)
+            await mediator.Send(new GetStudioProblemSetupsQuery(id, userContext.User!.Id), cancellationToken)
         );
     }
 
@@ -74,17 +89,18 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.UpdateStudioProblemMetadataAsync(
-                new UpdateStudioProblemMetadataInput(
+            await mediator.Send(
+                    new UpdateProblemCommand(
                     id,
                     request.Title,
                     request.Question,
                     request.Difficulty,
                     request.TimeLimitMs,
                     request.MemoryLimitMb,
-                    request.Tags
-                ),
-                userContext.User!.Id,
+                    request.Tags,
+                    Status: null,
+                    RequestedByUserId: userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -104,10 +120,12 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.AddStudioProblemSetupAsync(
-                id,
-                request.LanguageVersionId,
-                userContext.User!.Id,
+            await mediator.Send(
+                    new AddProblemSetupCommand(
+                    id,
+                    request.LanguageVersionId,
+                    userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -127,10 +145,12 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.RemoveStudioProblemSetupAsync(
-                id,
-                languageVersionId,
-                userContext.User!.Id,
+            await mediator.Send(
+                    new RemoveProblemSetupCommand(
+                    id,
+                    languageVersionId,
+                    userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -150,15 +170,15 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.UpsertStudioProblemSetupSolutionAsync(
-                new UpsertStudioProblemSetupSolutionInput(
+            await mediator.Send(
+                    new UpsertProblemSetupReferenceSolutionCommand(
                     id,
                     request.LanguageVersionId,
                     request.StarterCode,
                     request.FunctionName,
-                    request.ReferenceSolution
-                ),
-                userContext.User!.Id,
+                    request.ReferenceSolution,
+                    RequestedByUserId: userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -191,15 +211,15 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
         ];
 
         return this.ToActionResult(
-            await studioProblemService.SetStudioProblemGenerationParametersAsync(
-                new SetStudioProblemGenerationParametersInput(
+            await mediator.Send(
+                    new SetProblemGenerationParametersCommand(
                     id,
                     parameters,
                     request.OutputValueType,
                     request.TargetCaseCount,
-                    request.Seed
-                ),
-                userContext.User!.Id,
+                    request.Seed,
+                    RequestedByUserId: userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -229,9 +249,12 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
         ];
 
         return this.ToActionResult(
-            await studioProblemService.SetStudioProblemSampleTestCasesAsync(
-                new SetStudioProblemSampleTestCasesInput(id, testCases),
-                userContext.User!.Id,
+            await mediator.Send(
+                    new SetProblemSampleTestCasesCommand(
+                    id,
+                    testCases,
+                    RequestedByUserId: userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -247,9 +270,11 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     public async Task<ActionResult> SubmitForValidationAsync(Guid id, CancellationToken cancellationToken)
     {
         return this.ToActionResult(
-            await studioProblemService.SubmitStudioProblemForValidationAsync(
-                id,
-                userContext.User!.Id,
+            await mediator.Send(
+                    new SubmitProblemForValidationCommand(
+                    id,
+                    userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -265,9 +290,11 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     public async Task<ActionResult> CancelValidationAsync(Guid id, CancellationToken cancellationToken)
     {
         return this.ToActionResult(
-            await studioProblemService.CancelStudioProblemValidationAsync(
-                id,
-                userContext.User!.Id,
+            await mediator.Send(
+                    new CancelProblemValidationCommand(
+                    id,
+                    userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -286,16 +313,18 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.CreateStudioProblemAsync(
-                new CreateDraftProblemInput(
-                    request.Title,
-                    request.Question,
-                    request.Tags,
-                    request.Difficulty,
-                    request.TimeLimitMs,
-                    request.MemoryLimitMb,
-                    request.TrackId
-                ),
+            await mediator.Send(
+                    new CreateDraftProblemCommand(
+                    new CreateDraftProblemInput(
+                        request.Title,
+                        request.Question,
+                        request.Tags,
+                        request.Difficulty,
+                        request.TimeLimitMs,
+                        request.MemoryLimitMb,
+                        request.TrackId
+                    )
+                    ),
                 cancellationToken
             )
         );
@@ -313,9 +342,11 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.GetStudioProblemDeletionImpactAsync(
-                id,
-                userContext.User!.Id,
+            await mediator.Send(
+                    new GetStudioProblemDeletionImpactQuery(
+                    id,
+                    userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );
@@ -335,10 +366,12 @@ public sealed class StudioProblemController(IStudioProblemService studioProblemS
     )
     {
         return this.ToActionResult(
-            await studioProblemService.DeleteStudioProblemAsync(
-                id,
-                request.ConfirmationTitle,
-                userContext.User!.Id,
+            await mediator.Send(
+                    new DeleteProblemCommand(
+                    id,
+                    request.ConfirmationTitle,
+                    userContext.User!.Id
+                    ),
                 cancellationToken
             )
         );

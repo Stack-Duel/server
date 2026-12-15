@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
@@ -10,7 +11,25 @@ using StackDuel.Application.Commands.Games.SkipProblem;
 using StackDuel.Application.Games;
 using StackDuel.Application.Games.Dtos;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Games;
+using StackDuel.Application.Commands.Games.CloseLobby;
+using StackDuel.Application.Commands.Games.CreateGame;
+using StackDuel.Application.Commands.Games.ForfeitGame;
+using StackDuel.Application.Commands.Games.JoinGame;
+using StackDuel.Application.Commands.Games.JoinGameByCode;
+using StackDuel.Application.Commands.Games.LeaveGame;
+using StackDuel.Application.Commands.Games.SkipProblem;
+using StackDuel.Application.Commands.Games.StartGame;
+using StackDuel.Application.Commands.Games.SubmitGameProblem;
+using StackDuel.Application.Queries.Games.GetAdminGameDetail;
+using StackDuel.Application.Queries.Games.GetAdminGamePlayerHistory;
+using StackDuel.Application.Queries.Games.GetAdminGamesPageable;
+using StackDuel.Application.Queries.Games.GetDuelHeadToHeadRecord;
+using StackDuel.Application.Queries.Games.GetGameModes;
+using StackDuel.Application.Queries.Games.GetGameProblems;
+using StackDuel.Application.Queries.Games.GetGameState;
+using StackDuel.Application.Queries.Games.GetMyActiveGames;
+using StackDuel.Application.Queries.Games.GetOpenGames;
+using StackDuel.Application.Queries.Tracks.GetTracks;
 using StackDuel.Application.Tracks.Dtos;
 using StackDuel.Domain.Authorization.Rbac;
 
@@ -19,7 +38,7 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class GameController(IGameService gameService, UserContext userContext) : ControllerBase
+public sealed class GameController(IMediator mediator, UserContext userContext) : ControllerBase
 {
     [HttpPost]
     [RequireUser]
@@ -41,14 +60,16 @@ public sealed class GameController(IGameService gameService, UserContext userCon
             .. request.TrackSelections.Select(s => new TrackLanguageSelection(s.TrackKey, s.LanguageIds)),
         ];
 
-        Result<Guid> result = await gameService.CreateGameAsync(
-            request.GameModeKey,
-            trackSelections,
-            request.TimeLimitInSeconds,
-            userContext.User.Id,
-            request.SkipsEnabled,
+        Result<Guid> result = await mediator.Send(
+                new CreateGameCommand(
+                request.GameModeKey,
+                trackSelections,
+                request.TimeLimitInSeconds,
+                userContext.User.Id,
+                request.SkipsEnabled
+                ),
             cancellationToken
-        );
+            );
 
         if (!result.IsSuccess)
             return this.ToActionResult(result);
@@ -68,7 +89,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result.Unauthorized());
 
-        return this.ToActionResult(await gameService.StartGameAsync(gameId, userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new StartGameCommand(gameId, userContext.User.Id), cancellationToken));
     }
 
     [HttpPost("{gameId:guid}/forfeit")]
@@ -83,7 +104,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result.Unauthorized());
 
-        return this.ToActionResult(await gameService.ForfeitGameAsync(gameId, userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new ForfeitGameCommand(gameId, userContext.User.Id), cancellationToken));
     }
 
     [HttpPost("{gameId:guid}/join")]
@@ -98,7 +119,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result.Unauthorized());
 
-        return this.ToActionResult(await gameService.JoinGameAsync(gameId, userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new JoinGameCommand(gameId, userContext.User.Id), cancellationToken));
     }
 
     [HttpPost("join-by-code")]
@@ -117,7 +138,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
             return this.ToActionResult(Result<Guid>.Unauthorized());
 
         return this.ToActionResult(
-            await gameService.JoinGameByCodeAsync(request.JoinCode, userContext.User.Id, cancellationToken)
+            await mediator.Send(new JoinGameByCodeCommand(request.JoinCode, userContext.User.Id), cancellationToken)
         );
     }
 
@@ -133,7 +154,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result.Unauthorized());
 
-        return this.ToActionResult(await gameService.LeaveGameAsync(gameId, userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new LeaveGameCommand(gameId, userContext.User.Id), cancellationToken));
     }
 
     [HttpPost("{gameId:guid}/close")]
@@ -148,7 +169,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result.Unauthorized());
 
-        return this.ToActionResult(await gameService.CloseLobbyAsync(gameId, userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new CloseLobbyCommand(gameId, userContext.User.Id), cancellationToken));
     }
 
     [HttpPost("{gameId:guid}/problems/{problemId:guid}/submit")]
@@ -170,12 +191,14 @@ public sealed class GameController(IGameService gameService, UserContext userCon
             return this.ToActionResult(Result<Guid>.Unauthorized());
 
         return this.ToActionResult(
-            await gameService.SubmitGameProblemAsync(
-                gameId,
-                problemId,
-                request.ProblemSetupId,
-                request.Code,
-                userContext.User.Id,
+            await mediator.Send(
+                    new SubmitGameProblemCommand(
+                    gameId,
+                    problemId,
+                    request.ProblemSetupId,
+                    request.Code,
+                    userContext.User.Id
+                    ),
                 cancellationToken
             )
         );
@@ -197,7 +220,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result<SkipProblemResultDto>.Unauthorized());
 
-        var result = await gameService.SkipProblemAsync(gameId, problemId, userContext.User.Id, cancellationToken);
+        var result = await mediator.Send(new SkipProblemCommand(gameId, problemId, userContext.User.Id), cancellationToken);
 
         return this.ToActionResult(result);
     }
@@ -213,7 +236,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result<GameStateDto>.Unauthorized());
 
-        return this.ToActionResult(await gameService.GetGameStateAsync(gameId, userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetGameStateQuery(gameId, userContext.User.Id), cancellationToken));
     }
 
     [HttpGet("{gameId:guid}/problems")]
@@ -230,7 +253,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result<IReadOnlyList<GameProblemHistoryDto>>.Unauthorized());
 
-        var result = await gameService.GetGameProblemsAsync(gameId, userContext.User.Id, cancellationToken);
+        var result = await mediator.Send(new GetGameProblemsQuery(gameId, userContext.User.Id), cancellationToken);
         return this.ToActionResult(result);
     }
 
@@ -248,7 +271,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
             return this.ToActionResult(Result<DuelHeadToHeadRecordDto>.Unauthorized());
 
         return this.ToActionResult(
-            await gameService.GetDuelHeadToHeadRecordAsync(userContext.User.Id, opponentId, cancellationToken)
+            await mediator.Send(new GetDuelHeadToHeadRecordQuery(userContext.User.Id, opponentId), cancellationToken)
         );
     }
 
@@ -256,14 +279,14 @@ public sealed class GameController(IGameService gameService, UserContext userCon
     [ProducesResponseType(typeof(IReadOnlyList<GameModeDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<GameModeDto>>> GetGameModes(CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await gameService.GetGameModesAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetGameModesQuery(), cancellationToken));
     }
 
     [HttpGet("tracks")]
     [ProducesResponseType(typeof(IReadOnlyList<TrackDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TrackDto>>> GetTracks(CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await gameService.GetTracksAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetTracksQuery(), cancellationToken));
     }
 
     [HttpGet]
@@ -274,10 +297,12 @@ public sealed class GameController(IGameService gameService, UserContext userCon
     )
     {
         return this.ToActionResult(
-            await gameService.GetOpenGamesAsync(
-                query.GameModeKey,
-                new PaginationRequest { Page = query.Page, Size = query.Size },
-                userContext.User?.Id,
+            await mediator.Send(
+                    new GetOpenGamesQuery(
+                    query.GameModeKey,
+                    new PaginationRequest { Page = query.Page, Size = query.Size },
+                    userContext.User?.Id
+                    ),
                 cancellationToken
             )
         );
@@ -294,7 +319,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result<IReadOnlyList<MyActiveGameDto>>.Unauthorized());
 
-        return this.ToActionResult(await gameService.GetMyActiveGamesAsync(userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetMyActiveGamesQuery(userContext.User.Id), cancellationToken));
     }
 
     [HttpGet("admin")]
@@ -308,14 +333,16 @@ public sealed class GameController(IGameService gameService, UserContext userCon
     )
     {
         return this.ToActionResult(
-            await gameService.GetAdminGamesPageableAsync(
-                query.Status,
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
+            await mediator.Send(
+                    new GetAdminGamesPageableQuery(
+                    query.Status,
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    }
+                    ),
                 cancellationToken
             )
         );
@@ -329,7 +356,7 @@ public sealed class GameController(IGameService gameService, UserContext userCon
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GameStateDto>> GetAdminGameDetail(Guid gameId, CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await gameService.GetAdminGameDetailAsync(gameId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetAdminGameDetailQuery(gameId), cancellationToken));
     }
 
     [HttpGet("admin/{gameId:guid}/history")]
@@ -343,6 +370,6 @@ public sealed class GameController(IGameService gameService, UserContext userCon
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await gameService.GetAdminGamePlayerHistoryAsync(gameId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetAdminGamePlayerHistoryQuery(gameId), cancellationToken));
     }
 }

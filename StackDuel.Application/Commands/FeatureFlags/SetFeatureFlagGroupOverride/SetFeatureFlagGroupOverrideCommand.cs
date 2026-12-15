@@ -4,7 +4,7 @@ using StackDuel.Domain.Authorization.Rbac.Enums;
 
 namespace StackDuel.Application.Commands.FeatureFlags.SetFeatureFlagGroupOverride;
 
-internal sealed record SetFeatureFlagGroupOverrideCommand(Guid FlagId, Guid GroupId, DecisionEffect Effect)
+public sealed record SetFeatureFlagGroupOverrideCommand(Guid FlagId, Guid GroupId, DecisionEffect Effect)
     : ICommand,
         IAuditableCommand
 {

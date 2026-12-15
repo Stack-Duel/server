@@ -4,7 +4,7 @@ using StackDuel.Application.Games;
 
 namespace StackDuel.Application.Commands.Games.CreateGame;
 
-internal sealed record CreateGameCommand(
+public sealed record CreateGameCommand(
     string GameModeKey,
     IReadOnlyList<TrackLanguageSelection> TrackSelections,
     int TimeLimitInSeconds,

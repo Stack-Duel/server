@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using StackDuel.Application.Events;
 using StackDuel.Application.Messaging.Messages;
 using StackDuel.Domain.Achievements.Entities;
 using StackDuel.Domain.Achievements.Enums;
 using StackDuel.Domain.Feedback.Enums;
-using StackDuel.Domain.Games.Enums;
 using StackDuel.Domain.Games.Entities;
+using StackDuel.Domain.Games.Enums;
 using StackDuel.Domain.Languages.Entities;
 using StackDuel.Domain.Problems.Entities;
 using StackDuel.Domain.Problems.Enums;
@@ -19,6 +20,7 @@ namespace StackDuel.Infrastructure.Jobs.Outbox;
 internal sealed partial class AchievementEventProcessor(
     StackDuelDbContext context,
     IAdvisoryLockService advisoryLockService,
+    IDomainEventDispatcher domainEventDispatcher,
     ILogger<AchievementEventProcessor> logger
 )
 {
@@ -45,18 +47,27 @@ internal sealed partial class AchievementEventProcessor(
         await context.SaveChangesAsync(cancellationToken);
 
         List<Guid> userIds = await GetAffectedUsersAsync(message, cancellationToken);
+        DateOnly todayUtc = DateOnly.FromDateTime(DateTime.UtcNow);
+        List<UserAchievement> awarded = [];
+
         foreach (Guid userId in userIds.Distinct().Order())
         {
             UserAchievementStats stats = await GetLockedStatsAsync(userId, cancellationToken);
             UserAchievementStats rebuiltStats = await BuildStatsAsync(userId, cancellationToken);
+            rebuiltStats.ExpireSolveStreakNotActiveOn(todayUtc);
             stats.ReplaceCalculatedValuesFrom(rebuiltStats);
-            await AwardEligibleAchievementsAsync(userId, stats, cancellationToken);
+            awarded.AddRange(await AwardEligibleAchievementsAsync(userId, stats, cancellationToken));
         }
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         LogProcessedEvent(message.EventTypeCode, message.OutboxMessageId, userIds.Count);
+
+        await domainEventDispatcher.DispatchAsync(
+            awarded.SelectMany(achievement => achievement.PopDomainEvents()),
+            cancellationToken
+        );
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Skipped already processed outbox event {OutboxMessageId}")]
@@ -98,74 +109,77 @@ internal sealed partial class AchievementEventProcessor(
         switch (message.EventTypeCode)
         {
             case OutboxEventTypes.SubmissionAccepted:
-            {
-                if (message.AggregateType != "Submission")
-                    throw new InvalidOperationException("Accepted submission events must have a Submission aggregate.");
+                {
+                    if (message.AggregateType != "Submission")
+                        throw new InvalidOperationException("Accepted submission events must have a Submission aggregate.");
 
-                Guid? userId = await context.Submissions
-                    .AsNoTracking()
-                    .Where(submission =>
-                        submission.Id == message.AggregateId
-                        && submission.Status == SubmissionStatus.Accepted
-                        && submission.Type == SubmissionType.Submit
-                    )
-                    .Select(submission => (Guid?)submission.UserId)
-                    .SingleOrDefaultAsync(cancellationToken);
+                    Guid? userId = await context.Submissions
+                        .AsNoTracking()
+                        .Where(submission =>
+                            submission.Id == message.AggregateId
+                            && submission.Status == SubmissionStatus.Accepted
+                            && submission.Type == SubmissionType.Submit
+                        )
+                        .Select(submission => (Guid?)submission.UserId)
+                        .SingleOrDefaultAsync(cancellationToken);
 
-                return userId.HasValue
-                    ? [userId.Value]
-                    : throw new InvalidOperationException(
-                        $"Accepted submission {message.AggregateId} was not found or is not eligible for achievement stats."
-                    );
-            }
+                    return SingleUserOrSkip(message, userId);
+                }
             case OutboxEventTypes.GameCompleted:
-            {
-                if (message.AggregateType != "Game")
-                    throw new InvalidOperationException("Completed game events must have a Game aggregate.");
+                {
+                    if (message.AggregateType != "Game")
+                        throw new InvalidOperationException("Completed game events must have a Game aggregate.");
 
-                bool completed = await context.Games
-                    .AsNoTracking()
-                    .AnyAsync(
-                        game => game.Id == message.AggregateId && game.Status == GameStatus.Completed,
-                        cancellationToken
-                    );
+                    bool completed = await context.Games
+                        .AsNoTracking()
+                        .AnyAsync(
+                            game => game.Id == message.AggregateId && game.Status == GameStatus.Completed,
+                            cancellationToken
+                        );
 
-                if (!completed)
-                    throw new InvalidOperationException(
-                        $"Completed game {message.AggregateId} was not found or is not eligible for achievement stats."
-                    );
+                    if (!completed)
+                        return SkipIneligibleAggregate(message);
 
-                List<Guid> userIds = await context.GameParticipants
-                    .AsNoTracking()
-                    .Where(participant => participant.GameId == message.AggregateId)
-                    .Select(participant => participant.UserId)
-                    .ToListAsync(cancellationToken);
+                    List<Guid> userIds = await context.GameParticipants
+                        .AsNoTracking()
+                        .Where(participant => participant.GameId == message.AggregateId)
+                        .Select(participant => participant.UserId)
+                        .ToListAsync(cancellationToken);
 
-                return userIds.Count > 0
-                    ? userIds
-                    : throw new InvalidOperationException($"Completed game {message.AggregateId} has no participants.");
-            }
+                    return userIds.Count > 0 ? userIds : SkipIneligibleAggregate(message);
+                }
             case OutboxEventTypes.BugReported:
-            {
-                if (message.AggregateType != "FeedbackSubmission")
-                    throw new InvalidOperationException("Bug report events must have a FeedbackSubmission aggregate.");
+                {
+                    if (message.AggregateType != "FeedbackSubmission")
+                        throw new InvalidOperationException("Bug report events must have a FeedbackSubmission aggregate.");
 
-                Guid? userId = await context.FeedbackSubmissions
-                    .AsNoTracking()
-                    .Where(feedback => feedback.Id == message.AggregateId && feedback.Type == FeedbackType.Bug)
-                    .Select(feedback => (Guid?)feedback.UserId)
-                    .SingleOrDefaultAsync(cancellationToken);
+                    Guid? userId = await context.FeedbackSubmissions
+                        .AsNoTracking()
+                        .Where(feedback => feedback.Id == message.AggregateId && feedback.Type == FeedbackType.Bug)
+                        .Select(feedback => (Guid?)feedback.UserId)
+                        .SingleOrDefaultAsync(cancellationToken);
 
-                return userId.HasValue
-                    ? [userId.Value]
-                    : throw new InvalidOperationException(
-                        $"Bug report {message.AggregateId} was not found or is not eligible for achievement stats."
-                    );
-            }
+                    return SingleUserOrSkip(message, userId);
+                }
             default:
                 throw new InvalidOperationException($"Unsupported achievement event type '{message.EventTypeCode}'.");
         }
     }
+
+    private List<Guid> SingleUserOrSkip(OutboxEventMessage message, Guid? userId) =>
+        userId.HasValue ? [userId.Value] : SkipIneligibleAggregate(message);
+
+    private List<Guid> SkipIneligibleAggregate(OutboxEventMessage message)
+    {
+        LogIneligibleAggregate(message.EventTypeCode, message.AggregateType, message.AggregateId);
+        return [];
+    }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Skipped achievement event {EventTypeCode}: {AggregateType} {AggregateId} was not found or is no longer eligible"
+    )]
+    private partial void LogIneligibleAggregate(string eventTypeCode, string aggregateType, Guid aggregateId);
 
     private async Task<UserAchievementStats> GetLockedStatsAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -284,7 +298,7 @@ internal sealed partial class AchievementEventProcessor(
         return rebuilt;
     }
 
-    private async Task AwardEligibleAchievementsAsync(
+    private async Task<IReadOnlyList<UserAchievement>> AwardEligibleAchievementsAsync(
         Guid userId,
         UserAchievementStats stats,
         CancellationToken cancellationToken
@@ -306,12 +320,20 @@ internal sealed partial class AchievementEventProcessor(
             .Select(achievement => achievement.AchievementDefinitionId)
             .ToHashSetAsync(cancellationToken);
 
+        List<UserAchievement> awarded = [];
+
         foreach (AchievementDefinition definition in eligibleDefinitions)
         {
             AchievementStat stat = definition.CriteriaStat!.Value;
-            if (!alreadyEarned.Contains(definition.Id) && definition.IsSatisfiedByThreshold(stats.GetStatValue(stat)))
-                context.UserAchievements.Add(new UserAchievement(userId, definition.Id));
+            if (alreadyEarned.Contains(definition.Id) || !definition.IsSatisfiedByThreshold(stats.GetStatValue(stat)))
+                continue;
+
+            UserAchievement achievement = new(userId, definition.Id);
+            context.UserAchievements.Add(achievement);
+            awarded.Add(achievement);
         }
+
+        return awarded;
     }
 
     private sealed record SolveRecord(DateTime CreatedAt, Guid LanguageId, int Difficulty);

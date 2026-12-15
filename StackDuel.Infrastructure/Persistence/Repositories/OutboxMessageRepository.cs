@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using StackDuel.Application.Messaging.Messages;
+using System.Text.Json;
 
 namespace StackDuel.Infrastructure.Persistence.Repositories;
 

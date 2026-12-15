@@ -1,8 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using StackDuel.Api.Requests.User;
+using StackDuel.Application.Events;
 using StackDuel.Application.Messaging.Messages;
+using StackDuel.Domain.Achievements.Events;
+using StackDuel.Domain.SeedWork;
 using StackDuel.Infrastructure.Jobs.Outbox;
+using StackDuel.Infrastructure.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -104,18 +109,16 @@ public sealed class AchievementEventProcessorTests : ApiIntegrationTestBase
                 await setupCommand.ExecuteNonQueryAsync();
             }
 
-            await using (NpgsqlCommand achievementCommand = connection.CreateCommand())
-            {
-                achievementCommand.CommandText = """
+            await using NpgsqlCommand achievementCommand = connection.CreateCommand();
+            achievementCommand.CommandText = """
                     INSERT INTO public.achievement_definitions
                         (id, code, name, description, category, tier, icon_key, is_secret, is_active,
                          criteria_type, criteria_stat, criteria_threshold, custom_rule_key, created_at)
                     VALUES (@achievementId, 'test-first-solve', 'First solve', 'Solve one problem', 0, 1,
                             'code', false, true, 0, 0, 1, null, now())
                     """;
-                achievementCommand.Parameters.AddWithValue("achievementId", achievementId);
-                await achievementCommand.ExecuteNonQueryAsync();
-            }
+            achievementCommand.Parameters.AddWithValue("achievementId", achievementId);
+            await achievementCommand.ExecuteNonQueryAsync();
         }
 
         Guid actualSubmissionId = await Seeder.CreateSubmissionAsync(
@@ -185,18 +188,16 @@ public sealed class AchievementEventProcessorTests : ApiIntegrationTestBase
                 await gameCommand.ExecuteNonQueryAsync();
             }
 
-            await using (NpgsqlCommand achievementCommand = connection.CreateCommand())
-            {
-                achievementCommand.CommandText = """
+            await using NpgsqlCommand achievementCommand = connection.CreateCommand();
+            achievementCommand.CommandText = """
                     INSERT INTO public.achievement_definitions
                         (id, code, name, description, category, tier, icon_key, is_secret, is_active,
                          criteria_type, criteria_stat, criteria_threshold, custom_rule_key, created_at)
                     VALUES (@achievementId, 'test-first-duel', 'First duel', 'Play one game', 2, 1,
                             'swords', false, true, 0, 4, 1, null, now())
                     """;
-                achievementCommand.Parameters.AddWithValue("achievementId", achievementId);
-                await achievementCommand.ExecuteNonQueryAsync();
-            }
+            achievementCommand.Parameters.AddWithValue("achievementId", achievementId);
+            await achievementCommand.ExecuteNonQueryAsync();
         }
 
         using JsonDocument payload = JsonDocument.Parse("{}");
@@ -231,6 +232,94 @@ public sealed class AchievementEventProcessorTests : ApiIntegrationTestBase
         Assert.Equal(1, statsReader.GetInt32(0));
         Assert.Equal(0, statsReader.GetInt32(1));
         Assert.Equal(1, statsReader.GetInt64(2));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_AwardingAnAchievement_DispatchesTheUnlockedDomainEvent()
+    {
+        Guid userId = await CreateTestUserAsync();
+        Guid feedbackId = Guid.NewGuid();
+        Guid firstAchievementId = Guid.NewGuid();
+        Guid higherAchievementId = Guid.NewGuid();
+        await SeedFeedbackAndAchievementsAsync(userId, feedbackId, firstAchievementId, higherAchievementId);
+
+        using JsonDocument payload = JsonDocument.Parse("{}");
+        var message = new OutboxEventMessage(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            OutboxEventTypes.BugReported,
+            1,
+            "FeedbackSubmission",
+            feedbackId,
+            payload.RootElement.Clone(),
+            DateTime.UtcNow
+        );
+
+        RecordingDomainEventDispatcher dispatcher = new();
+        using (IServiceScope scope = _environment.Factory.Services.CreateScope())
+        {
+            AchievementEventProcessor processor = new(
+                scope.ServiceProvider.GetRequiredService<StackDuelDbContext>(),
+                scope.ServiceProvider.GetRequiredService<IAdvisoryLockService>(),
+                dispatcher,
+                scope.ServiceProvider.GetRequiredService<ILogger<AchievementEventProcessor>>()
+            );
+            await processor.ProcessAsync(message, CancellationToken.None);
+        }
+
+        AchievementUnlockedDomainEvent unlocked = Assert.Single(
+            dispatcher.Events.OfType<AchievementUnlockedDomainEvent>()
+        );
+        Assert.Equal(userId, unlocked.UserId);
+        Assert.Equal(firstAchievementId, unlocked.AchievementDefinitionId);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_AggregateIsNoLongerEligible_AcksWithoutAwardingOrThrowing()
+    {
+        Guid userId = await CreateTestUserAsync();
+        Guid missingFeedbackId = Guid.NewGuid();
+        Guid outboxMessageId = Guid.NewGuid();
+
+        using JsonDocument payload = JsonDocument.Parse("{}");
+        var message = new OutboxEventMessage(
+            outboxMessageId,
+            Guid.NewGuid(),
+            OutboxEventTypes.BugReported,
+            1,
+            "FeedbackSubmission",
+            missingFeedbackId,
+            payload.RootElement.Clone(),
+            DateTime.UtcNow
+        );
+
+        await ProcessInNewScopeAsync(message);
+
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT (SELECT count(*) FROM public.achievement_event_receipts WHERE outbox_message_id = @outboxMessageId),
+                   (SELECT count(*) FROM public.user_achievements WHERE user_id = @userId)
+            """;
+        command.Parameters.AddWithValue("outboxMessageId", outboxMessageId);
+        command.Parameters.AddWithValue("userId", userId);
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(1, reader.GetInt64(0));
+        Assert.Equal(0, reader.GetInt64(1));
+    }
+
+    private sealed class RecordingDomainEventDispatcher : IDomainEventDispatcher
+    {
+        public List<IDomainEvent> Events { get; } = [];
+
+        public Task DispatchAsync(IEnumerable<IDomainEvent> domainEvents, CancellationToken cancellationToken = default)
+        {
+            Events.AddRange(domainEvents);
+            return Task.CompletedTask;
+        }
     }
 
     private async Task<Guid> CreateTestUserAsync()

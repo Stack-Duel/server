@@ -2,7 +2,7 @@ using StackDuel.Domain.Feedback.Enums;
 
 namespace StackDuel.Application.Commands.Feedback.SubmitFeedback;
 
-internal sealed record SubmitFeedbackCommand(
+public sealed record SubmitFeedbackCommand(
     Guid UserId,
     FeedbackType Type,
     string Message,

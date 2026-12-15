@@ -58,9 +58,7 @@ internal static class MessageSubscriptions
             ),
             MessageSubscription.For<OutboxMessagesAvailableMessage>(
                 (serviceProvider, _, cancellationToken) =>
-                    serviceProvider
-                        .GetRequiredService<IScheduler>()
-                        .TriggerJob(OutboxMessagePublisherJob.Key, cancellationToken)
+                    TriggerOutboxMessagePublisherJobAsync(serviceProvider, cancellationToken)
             ),
             MessageSubscription.For<OutboxEventMessage>(
                 (serviceProvider, message, cancellationToken) =>
@@ -69,6 +67,17 @@ internal static class MessageSubscriptions
                         .ProcessAsync(message, cancellationToken)
             ),
         ];
+
+    private static async Task TriggerOutboxMessagePublisherJobAsync(
+        IServiceProvider serviceProvider,
+        CancellationToken cancellationToken
+    )
+    {
+        var schedulerFactory = serviceProvider.GetRequiredService<ISchedulerFactory>();
+        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
+
+        await scheduler.TriggerJob(OutboxMessagePublisherJob.Key, cancellationToken);
+    }
 
     /// <summary>
     /// A game-expiry message can arrive before the game has actually expired, in which case the

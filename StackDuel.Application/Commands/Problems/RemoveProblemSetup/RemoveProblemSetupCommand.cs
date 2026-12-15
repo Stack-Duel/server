@@ -4,7 +4,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Problems.RemoveProblemSetup;
 
-internal sealed record RemoveProblemSetupCommand(
+public sealed record RemoveProblemSetupCommand(
     Guid ProblemId,
     Guid LanguageVersionId,
     Guid? RequestedByUserId = null

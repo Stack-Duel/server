@@ -3,20 +3,14 @@ auth {
 }
 
 auth:oauth2 {
-  grant_type: authorization_code
+  grant_type: implicit
   callback_url: {{process.env.AUTH0_CALLBACK_URL}}
   authorization_url: https://{{process.env.AUTH0_DOMAIN}}/authorize?audience={{process.env.AUTH0_AUDIENCE}}
-  access_token_url: https://{{process.env.AUTH0_DOMAIN}}/oauth/token
-  refresh_token_url: https://{{process.env.AUTH0_DOMAIN}}/oauth/token
   client_id: {{process.env.AUTH0_CLIENT_ID}}
-  client_secret:
   scope: openid profile email
-  state:
-  pkce: true
-  credentials_placement: body
+  state: 
   credentials_id: credentials
   token_placement: header
   token_header_prefix: Bearer
   auto_fetch_token: true
-  auto_refresh_token: true
 }

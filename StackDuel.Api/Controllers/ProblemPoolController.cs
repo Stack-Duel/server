@@ -8,7 +8,15 @@ using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.Problem;
 using StackDuel.Application.Pagination;
 using StackDuel.Application.Problems.Dtos;
-using StackDuel.Application.Services.Problems;
+using StackDuel.Application.Commands.ProblemPools.AddProblemToPool;
+using StackDuel.Application.Commands.ProblemPools.AddProblemsToPool;
+using StackDuel.Application.Commands.ProblemPools.CreateProblemPool;
+using StackDuel.Application.Commands.ProblemPools.RemoveProblemFromPool;
+using StackDuel.Application.Commands.ProblemPools.ReorderProblemPool;
+using StackDuel.Application.Queries.ProblemPools.GetOrderedProblemPoolMembers;
+using StackDuel.Application.Queries.ProblemPools.GetProblemPoolMemberIds;
+using StackDuel.Application.Queries.ProblemPools.GetProblemPoolMembersPaged;
+using StackDuel.Application.Queries.ProblemPools.GetProblemPools;
 using StackDuel.Domain.Authorization.Rbac;
 
 namespace StackDuel.Api.Controllers;
@@ -18,7 +26,7 @@ namespace StackDuel.Api.Controllers;
 [EnableRateLimiting(WellKnownPolicies.General)]
 [RequireUser]
 [RequirePermission(WellKnownAuthorization.ReadAdminProblemsPermission)]
-public sealed class ProblemPoolController(IProblemPoolService problemPoolService) : ControllerBase
+public sealed class ProblemPoolController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -26,7 +34,7 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ProblemPoolDto>>> GetPools(CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await problemPoolService.GetProblemPoolsAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetProblemPoolsQuery(), cancellationToken));
     }
 
     [HttpGet("{poolKey}/problems")]
@@ -41,14 +49,16 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.GetProblemPoolMembersPagedAsync(
-                poolKey,
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
+            await mediator.Send(
+                    new GetProblemPoolMembersPagedQuery(
+                    poolKey,
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    }
+                    ),
                 cancellationToken
             )
         );
@@ -64,7 +74,7 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await problemPoolService.GetProblemPoolMemberIdsAsync(poolKey, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetProblemPoolMemberIdsQuery(poolKey), cancellationToken));
     }
 
     [HttpGet("{poolKey}/problems/ordered")]
@@ -78,7 +88,7 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.GetOrderedProblemPoolMembersAsync(poolKey, cancellationToken)
+            await mediator.Send(new GetOrderedProblemPoolMembersQuery(poolKey), cancellationToken)
         );
     }
 
@@ -94,10 +104,12 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.CreateProblemPoolAsync(
-                request.Key,
-                request.Name,
-                request.Description,
+            await mediator.Send(
+                    new CreateProblemPoolCommand(
+                    request.Key,
+                    request.Name,
+                    request.Description
+                    ),
                 cancellationToken
             )
         );
@@ -116,7 +128,7 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.AddProblemToPoolAsync(poolKey, problemId, cancellationToken)
+            await mediator.Send(new AddProblemToPoolCommand(poolKey, problemId), cancellationToken)
         );
     }
 
@@ -134,12 +146,14 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.AddProblemsToPoolAsync(
-                poolKey,
-                request.ProblemIds,
-                request.SelectAllMatching,
-                request.Search,
-                request.ExcludedProblemIds,
+            await mediator.Send(
+                    new AddProblemsToPoolCommand(
+                    poolKey,
+                    request.ProblemIds,
+                    request.SelectAllMatching,
+                    request.Search,
+                    request.ExcludedProblemIds
+                    ),
                 cancellationToken
             )
         );
@@ -159,7 +173,7 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.ReorderProblemPoolAsync(poolKey, request.ProblemIds, cancellationToken)
+            await mediator.Send(new ReorderProblemPoolCommand(poolKey, request.ProblemIds), cancellationToken)
         );
     }
 
@@ -176,7 +190,7 @@ public sealed class ProblemPoolController(IProblemPoolService problemPoolService
     )
     {
         return this.ToActionResult(
-            await problemPoolService.RemoveProblemFromPoolAsync(poolKey, problemId, cancellationToken)
+            await mediator.Send(new RemoveProblemFromPoolCommand(poolKey, problemId), cancellationToken)
         );
     }
 }
