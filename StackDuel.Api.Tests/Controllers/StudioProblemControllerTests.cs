@@ -1,7 +1,7 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using MediatR;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Api.Requests.Problem;
@@ -16,11 +16,11 @@ using StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
 using StackDuel.Application.Commands.Problems.SubmitProblemForValidation;
 using StackDuel.Application.Commands.Problems.UpdateProblem;
 using StackDuel.Application.Commands.Problems.UpsertProblemSetupReferenceSolution;
+using StackDuel.Application.Problems.Dtos;
 using StackDuel.Application.Queries.StudioProblems.GetInitialStudioProblemSetups;
 using StackDuel.Application.Queries.StudioProblems.GetStudioProblemById;
 using StackDuel.Application.Queries.StudioProblems.GetStudioProblemDeletionImpact;
 using StackDuel.Application.Queries.StudioProblems.GetStudioProblemSetups;
-using StackDuel.Application.Problems.Dtos;
 using StackDuel.Application.StudioProblems.Dtos;
 using StackDuel.Application.Tracks.Dtos;
 using StackDuel.Domain.Problems.Enums;
@@ -416,13 +416,11 @@ public class StudioProblemControllerTests
             ]
         );
 
-        SetStudioProblemSampleTestCasesInput? captured = null;
+        SetProblemSampleTestCasesCommand? captured = null;
         _mediator
-            .Setup(x =>
-                x.Send(It.Is<SetProblemSampleTestCasesCommand>(c => c. == It.IsAny<SetStudioProblemSampleTestCasesInput>() && c.RequestedByUserId == userId), It.IsAny<CancellationToken>())
-            )
-            .Callback(
-                (SetStudioProblemSampleTestCasesInput input, Guid _, CancellationToken _) => captured = input
+            .Setup(x => x.Send(It.IsAny<SetProblemSampleTestCasesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<Result>, CancellationToken>(
+                (command, _) => captured = (SetProblemSampleTestCasesCommand)command
             )
             .ReturnsAsync(Result.Success());
 
@@ -432,6 +430,7 @@ public class StudioProblemControllerTests
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf(result));
         Assert.NotNull(captured);
         Assert.Equal(problemId, captured.ProblemId);
+        Assert.Equal(userId, captured.RequestedByUserId);
         Assert.Equal(2, captured.TestCases.Count);
         Assert.Equal("two positives", captured.TestCases[0].Name);
         Assert.Equal(["[1,2]", "3"], captured.TestCases[0].Inputs.Select(input => input.Value));
@@ -444,13 +443,11 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task SetSampleTestCasesAsync_SendsAnEmptyListWhenTheRequestCarriesNoCases()
     {
-        SetStudioProblemSampleTestCasesInput? captured = null;
+        SetProblemSampleTestCasesCommand? captured = null;
         _mediator
-            .Setup(x =>
-                x.Send(It.IsAny<SetProblemSampleTestCasesCommand>(), It.IsAny<CancellationToken>())
-            )
-            .Callback(
-                (SetStudioProblemSampleTestCasesInput input, Guid _, CancellationToken _) => captured = input
+            .Setup(x => x.Send(It.IsAny<SetProblemSampleTestCasesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<Result>, CancellationToken>(
+                (command, _) => captured = (SetProblemSampleTestCasesCommand)command
             )
             .ReturnsAsync(Result.Success());
 

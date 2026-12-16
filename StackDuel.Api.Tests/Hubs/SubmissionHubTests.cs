@@ -1,9 +1,10 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using StackDuel.Api.Hubs;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Users.GetUserBySub;
 using StackDuel.Application.Users.Dtos;
 
 namespace StackDuel.Api.Tests.Hubs;
@@ -12,11 +13,11 @@ public class SubmissionHubTests
 {
     private static UserDto User(Guid id) => new(id, "auth0|abc", "alice", null, null, false, null, default, null, []);
 
-    private static Mock<IUserService> UserServiceReturning(Result<UserDto> result)
+    private static Mock<IMediator> MediatorReturning(Result<UserDto> result)
     {
-        Mock<IUserService> userService = new();
-        userService.Setup(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(result);
-        return userService;
+        Mock<IMediator> mediator = new();
+        mediator.Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(result);
+        return mediator;
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public class SubmissionHubTests
     public async Task OnConnectedAsync_AddsTheResolvedUserToTheirPersonalGroup()
     {
         Guid userId = Guid.NewGuid();
-        SubmissionHub hub = new(UserServiceReturning(Result<UserDto>.Success(User(userId))).Object, NullLogger<SubmissionHub>.Instance);
+        SubmissionHub hub = new(MediatorReturning(Result<UserDto>.Success(User(userId))).Object, NullLogger<SubmissionHub>.Instance);
         HubTestContext context = new();
         context.AttachTo(hub);
 
@@ -51,7 +52,7 @@ public class SubmissionHubTests
     [Fact]
     public async Task OnConnectedAsync_RejectsTheConnectionWhenTheAccountCannotBeResolved()
     {
-        SubmissionHub hub = new(UserServiceReturning(Result<UserDto>.NotFound()).Object, NullLogger<SubmissionHub>.Instance);
+        SubmissionHub hub = new(MediatorReturning(Result<UserDto>.NotFound()).Object, NullLogger<SubmissionHub>.Instance);
         HubTestContext context = new();
         context.AttachTo(hub);
 
@@ -66,13 +67,13 @@ public class SubmissionHubTests
     [Fact]
     public async Task OnConnectedAsync_RejectsTheConnectionWhenThereIsNoSubjectClaim()
     {
-        Mock<IUserService> userService = new();
-        SubmissionHub hub = new(userService.Object, NullLogger<SubmissionHub>.Instance);
+        Mock<IMediator> mediator = new();
+        SubmissionHub hub = new(mediator.Object, NullLogger<SubmissionHub>.Instance);
         HubTestContext context = new(sub: null);
         context.AttachTo(hub);
 
         await Assert.ThrowsAsync<HubException>(hub.OnConnectedAsync);
 
-        userService.Verify(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        mediator.Verify(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

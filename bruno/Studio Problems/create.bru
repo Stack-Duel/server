@@ -1,0 +1,36 @@
+meta {
+  name: Create
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/studio/problems
+  body: json
+  auth: oauth2
+}
+
+auth:oauth2 {
+  grant_type: implicit
+  callback_url: {{process.env.AUTH0_CALLBACK_URL}}
+  authorization_url: https://{{process.env.AUTH0_DOMAIN}}/authorize?audience={{process.env.AUTH0_AUDIENCE}}
+  client_id: {{process.env.AUTH0_CLIENT_ID}}
+  scope: openid profile email
+  state: 
+  credentials_id: credentials
+  token_placement: header
+  token_header_prefix: Bearer
+  auto_fetch_token: true
+}
+
+body:json {
+  {
+    "title": "title",
+    "question": "question",
+    "tags": null,
+    "difficulty": 0,
+    "timeLimitMs": 0,
+    "memoryLimitMb": 0,
+    "trackId": "00000000-0000-0000-0000-000000000000"
+  }
+}

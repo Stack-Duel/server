@@ -1,7 +1,7 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using MediatR;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Api.Requests.Leaderboard;

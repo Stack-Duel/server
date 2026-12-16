@@ -8,7 +8,7 @@ using StackDuel.Application.Games.Dtos;
 using StackDuel.Application.Notifications;
 using StackDuel.Application.Queries.Games.GetGameAccess;
 using StackDuel.Application.Queries.Games.GetGameState;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Users.GetUserBySub;
 using StackDuel.Application.Users.Dtos;
 using StackDuel.Domain.Games.Enums;
 
@@ -17,15 +17,14 @@ namespace StackDuel.Api.Tests.Hubs;
 public class GameHubTests
 {
     private readonly Mock<IMediator> _mediator = new();
-    private readonly Mock<IUserService> _userService = new();
     private readonly Mock<IGameNotificationService> _notifications = new();
     private readonly Guid _gameId = Guid.NewGuid();
     private readonly Guid _userId = Guid.NewGuid();
 
     public GameHubTests()
     {
-        _userService
-            .Setup(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 Result<UserDto>.Success(
                     new UserDto(_userId, "auth0|abc", "alice", null, null, false, null, default, null, [])
@@ -37,7 +36,6 @@ public class GameHubTests
     {
         GameHub hub = new(
             _mediator.Object,
-            _userService.Object,
             _notifications.Object,
             NullLogger<GameHub>.Instance
         );
@@ -222,14 +220,14 @@ public class GameHubTests
         await hub.JoinGame(_gameId);
         await hub.SendReaction(_gameId, "🔥");
 
-        _userService.Verify(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mediator.Verify(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task JoinGame_ThrowsWhenTheCallersAccountCannotBeResolved()
     {
-        _userService
-            .Setup(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<UserDto>.NotFound());
         GameHub hub = CreateHub(out _);
 
@@ -241,7 +239,6 @@ public class GameHubTests
     {
         GameHub hub = new(
             _mediator.Object,
-            _userService.Object,
             _notifications.Object,
             NullLogger<GameHub>.Instance
         );

@@ -1,5 +1,6 @@
+using MediatR;
 using StackDuel.Application.LanguageServer;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Users.GetUserBySub;
 using System.Net.WebSockets;
 using System.Security.Claims;
 using System.Text;
@@ -17,7 +18,7 @@ internal static class LanguageServerBridgeEndpoint
     public static async Task HandleAsync(
         HttpContext context,
         ILanguageServerSessionManager sessionManager,
-        IUserService userService,
+        IMediator mediator,
         ILoggerFactory loggerFactory
     )
     {
@@ -45,7 +46,7 @@ internal static class LanguageServerBridgeEndpoint
             return;
         }
 
-        var userResult = await userService.GetBySubAsync(sub, context.RequestAborted);
+        var userResult = await mediator.Send(new GetUserBySubQuery(sub), context.RequestAborted);
         if (!userResult.IsSuccess)
         {
             BridgeLog.RejectedRequest(logger, "the caller's account could not be resolved");

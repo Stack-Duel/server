@@ -1,15 +1,14 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
 using MediatR;
-using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
 using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.DailyChallenge;
 using StackDuel.Application;
-using StackDuel.Application.DailyChallenges.Dtos;
 using StackDuel.Application.Commands.DailyChallenges.UpdateDailyChallenge;
+using StackDuel.Application.DailyChallenges.Dtos;
 using StackDuel.Application.Queries.DailyChallenges.GetTodaysDailyChallenge;
 using StackDuel.Application.Queries.DailyChallenges.GetUpcomingDailyChallenges;
 using StackDuel.Domain.Authorization.Rbac;

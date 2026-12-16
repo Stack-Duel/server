@@ -1,8 +1,11 @@
 using Ardalis.Result;
+using StackDuel.Application.Achievements;
+using StackDuel.Application.Achievements.Dtos;
 using StackDuel.Application.Games;
 using StackDuel.Application.Submissions;
 using StackDuel.Application.Users;
 using StackDuel.Application.Users.Dtos;
+using StackDuel.Domain.Achievements.Entities;
 using StackDuel.Domain.Games.Entities;
 
 namespace StackDuel.Application.Queries.Users.GetUserProfileByUsername;
@@ -11,7 +14,8 @@ internal sealed class GetUserProfileByUsernameHandler(
     IUserReadRepository userReadRepository,
     IUserStatsReadRepository userStatsReadRepository,
     IGameReadRepository gameReadRepository,
-    ISubmissionReadRepository submissionReadRepository
+    ISubmissionReadRepository submissionReadRepository,
+    IAchievementReadRepository achievementReadRepository
 ) : IQueryHandler<GetUserProfileByUsernameQuery, UserProfileDto>
 {
     private const int RecentGamesLimit = 10;
@@ -45,6 +49,7 @@ internal sealed class GetUserProfileByUsernameHandler(
         DateOnly rangeEnd = DateOnly.FromDateTime(DateTime.UtcNow);
         DateOnly rangeStart = rangeEnd.AddMonths(-SubmissionCalendarMonths);
         var submissionCalendar = await BuildSubmissionCalendarAsync(profile.Id, rangeStart, cancellationToken);
+        var achievements = await BuildEarnedAchievementsAsync(profile.Id, cancellationToken);
 
         return Result.Success(
             profile with
@@ -57,9 +62,47 @@ internal sealed class GetUserProfileByUsernameHandler(
                 Stats = stats,
                 SubmissionCalendarRangeStart = rangeStart,
                 SubmissionCalendarRangeEnd = rangeEnd,
+                Achievements = achievements,
             }
         );
     }
+
+    private async Task<IReadOnlyList<EarnedAchievementDto>> BuildEarnedAchievementsAsync(
+        Guid userId,
+        CancellationToken cancellationToken
+    )
+    {
+        var earnedAtByDefinitionId = await achievementReadRepository.GetEarnedAtByDefinitionIdAsync(
+            userId,
+            cancellationToken
+        );
+
+        if (earnedAtByDefinitionId.Count == 0)
+            return [];
+
+        var definitions = await achievementReadRepository.GetActiveDefinitionsAsync(cancellationToken);
+
+        return
+        [
+            .. definitions
+                .Where(definition => earnedAtByDefinitionId.ContainsKey(definition.Id))
+                .Select(definition => ToDto(definition, earnedAtByDefinitionId[definition.Id]))
+                .OrderByDescending(achievement => achievement.EarnedAt),
+        ];
+    }
+
+    private static EarnedAchievementDto ToDto(AchievementDefinition definition, DateTime earnedAt) =>
+        new(
+            definition.Id,
+            definition.Code.Value,
+            definition.Name,
+            definition.Description,
+            definition.Category,
+            definition.Tier,
+            definition.IconKey,
+            definition.IsSecret,
+            earnedAt
+        );
 
     // Days with zero submissions are implied by their absence, not sent over the wire — the
     // caller already knows the full window via SubmissionCalendarRangeStart/End and fills gaps

@@ -6,7 +6,7 @@ using StackDuel.Application.Games.Dtos;
 using StackDuel.Application.Notifications;
 using StackDuel.Application.Queries.Games.GetGameAccess;
 using StackDuel.Application.Queries.Games.GetGameState;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Users.GetUserBySub;
 using StackDuel.Domain.Games;
 using StackDuel.Domain.Games.Enums;
 using System.Security.Claims;
@@ -16,7 +16,6 @@ namespace StackDuel.Api.Hubs;
 [Authorize]
 public sealed partial class GameHub(
     IMediator mediator,
-    IUserService userService,
     IGameNotificationService gameNotificationService,
     ILogger<GameHub> logger
 ) : Hub
@@ -125,7 +124,7 @@ public sealed partial class GameHub(
             throw new HubException("Unable to resolve the caller's account.");
         }
 
-        var result = await userService.GetBySubAsync(sub, Context.ConnectionAborted);
+        var result = await mediator.Send(new GetUserBySubQuery(sub), Context.ConnectionAborted);
         if (!result.IsSuccess)
         {
             throw new HubException("Unable to resolve the caller's account.");

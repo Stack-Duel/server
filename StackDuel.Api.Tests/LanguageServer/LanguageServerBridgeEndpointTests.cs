@@ -1,11 +1,12 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using StackDuel.Api.LanguageServer;
 using StackDuel.Application.LanguageServer;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Users.GetUserBySub;
 using StackDuel.Application.Users.Dtos;
 using System.Net.WebSockets;
 using System.Security.Claims;
@@ -16,14 +17,14 @@ namespace StackDuel.Api.Tests.LanguageServer;
 public class LanguageServerBridgeEndpointTests
 {
     private readonly Mock<ILanguageServerSessionManager> _sessions = new();
-    private readonly Mock<IUserService> _userService = new();
+    private readonly Mock<IMediator> _mediator = new();
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _sessionId = Guid.NewGuid();
 
     public LanguageServerBridgeEndpointTests()
     {
-        _userService
-            .Setup(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 Result<UserDto>.Success(
                     new UserDto(_userId, "auth0|abc", "alice", null, null, false, null, default, null, [])
@@ -68,7 +69,7 @@ public class LanguageServerBridgeEndpointTests
         LanguageServerBridgeEndpoint.HandleAsync(
             context,
             _sessions.Object,
-            _userService.Object,
+            _mediator.Object,
             NullLoggerFactory.Instance
         );
 
@@ -124,8 +125,8 @@ public class LanguageServerBridgeEndpointTests
     [Fact]
     public async Task HandleAsync_RejectsACallerWhoseAccountCannotBeResolved()
     {
-        _userService
-            .Setup(x => x.GetBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<UserDto>.NotFound());
         DefaultHttpContext context = CreateContext(null, Guid.NewGuid().ToString());
 

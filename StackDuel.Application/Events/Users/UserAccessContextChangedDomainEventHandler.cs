@@ -4,7 +4,7 @@ using StackDuel.Domain.Users.Events;
 
 namespace StackDuel.Application.Events.Users;
 
-internal sealed class UserAccessContextChangedDomainEventHandler(IUserService userService)
+internal sealed class UserAccessContextChangedDomainEventHandler(IUserAccessContextCache userAccessContextCache)
     : INotificationHandler<DomainEventNotification<UserAccessContextChangedDomainEvent>>
 {
     public Task Handle(
@@ -12,7 +12,7 @@ internal sealed class UserAccessContextChangedDomainEventHandler(IUserService us
         CancellationToken cancellationToken
     )
     {
-        userService.InvalidateAccessContext(notification.DomainEvent.Sub);
+        userAccessContextCache.Invalidate(notification.DomainEvent.Sub);
         return Task.CompletedTask;
     }
 }

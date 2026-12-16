@@ -1,9 +1,13 @@
 using Ardalis.Result;
 using Moq;
+using StackDuel.Application.Achievements;
 using StackDuel.Application.Games;
 using StackDuel.Application.Submissions;
 using StackDuel.Application.Users;
 using StackDuel.Application.Users.Dtos;
+using StackDuel.Domain.Achievements.Entities;
+using StackDuel.Domain.Achievements.Enums;
+using StackDuel.Domain.Achievements.ValueObjects;
 using StackDuel.Domain.Games.Entities;
 using GetUserProfileByUsernameHandler = StackDuel.Application.Queries.Users.GetUserProfileByUsername.GetUserProfileByUsernameHandler;
 using GetUserProfileByUsernameQuery = StackDuel.Application.Queries.Users.GetUserProfileByUsername.GetUserProfileByUsernameQuery;
@@ -16,6 +20,7 @@ public class GetUserProfileByUsernameHandlerTests
     private Mock<IUserStatsReadRepository> _userStatsReadRepository = null!;
     private Mock<IGameReadRepository> _gameReadRepository = null!;
     private Mock<ISubmissionReadRepository> _submissionReadRepository = null!;
+    private Mock<IAchievementReadRepository> _achievementReadRepository = null!;
     private GetUserProfileByUsernameHandler _handler = null!;
 
     public GetUserProfileByUsernameHandlerTests()
@@ -24,14 +29,22 @@ public class GetUserProfileByUsernameHandlerTests
         _userStatsReadRepository = new Mock<IUserStatsReadRepository>();
         _gameReadRepository = new Mock<IGameReadRepository>();
         _submissionReadRepository = new Mock<ISubmissionReadRepository>();
+        _achievementReadRepository = new Mock<IAchievementReadRepository>();
 
         _handler = new GetUserProfileByUsernameHandler(
             _userReadRepository.Object,
             _userStatsReadRepository.Object,
             _gameReadRepository.Object,
-            _submissionReadRepository.Object
+            _submissionReadRepository.Object,
+            _achievementReadRepository.Object
         );
 
+        _achievementReadRepository
+            .Setup(x => x.GetActiveDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<AchievementDefinition>)[]);
+        _achievementReadRepository
+            .Setup(x => x.GetEarnedAtByDefinitionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyDictionary<Guid, DateTime>)new Dictionary<Guid, DateTime>());
         _userStatsReadRepository
             .Setup(x => x.FindByUserIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UserStatsDto.Empty);
@@ -387,5 +400,87 @@ public class GetUserProfileByUsernameHandlerTests
         Assert.Equal(6, recentGame.Participants[0].Score);
         Assert.Equal("alice", recentGame.Participants[1].Username);
         Assert.Equal(2, recentGame.Participants[1].Score);
+    }
+    private static AchievementDefinition Achievement(string code) =>
+        AchievementDefinition.CreateThreshold(
+            new AchievementCode(code),
+            code,
+            "description",
+            AchievementCategory.Solving,
+            AchievementTier.Bronze,
+            "icon",
+            isSecret: false,
+            AchievementStat.AcceptedSolveCount,
+            1
+        );
+
+    [Fact]
+    public async Task Handle_IncludesEarnedAchievementsNewestFirst()
+    {
+        Guid userId = Guid.NewGuid();
+        AchievementDefinition older = Achievement("first-solve");
+        AchievementDefinition newer = Achievement("ten-solves");
+        AchievementDefinition unearned = Achievement("polyglot");
+        _userReadRepository
+            .Setup(x => x.FindProfileByUsernameAsync("alice", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateBaseProfile(userId, isPrivate: false));
+        _achievementReadRepository
+            .Setup(x => x.GetActiveDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<AchievementDefinition>)[older, newer, unearned]);
+        _achievementReadRepository
+            .Setup(x => x.GetEarnedAtByDefinitionIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                (IReadOnlyDictionary<Guid, DateTime>)
+                    new Dictionary<Guid, DateTime>
+                    {
+                        [older.Id] = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                        [newer.Id] = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc),
+                    }
+            );
+
+        Result<UserProfileDto> result = await _handler.Handle(
+            new GetUserProfileByUsernameQuery("alice", null),
+            CancellationToken.None
+        );
+
+        Assert.Equal(["ten-solves", "first-solve"], result.Value.Achievements!.Select(a => a.Code));
+    }
+
+    [Fact]
+    public async Task Handle_NoEarnedAchievements_DoesNotLoadTheDefinitionCatalog()
+    {
+        _userReadRepository
+            .Setup(x => x.FindProfileByUsernameAsync("alice", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateBaseProfile(Guid.NewGuid(), isPrivate: false));
+
+        Result<UserProfileDto> result = await _handler.Handle(
+            new GetUserProfileByUsernameQuery("alice", null),
+            CancellationToken.None
+        );
+
+        Assert.Empty(result.Value.Achievements!);
+        _achievementReadRepository.Verify(
+            x => x.GetActiveDefinitionsAsync(It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task Handle_PrivateProfile_NotOwner_OmitsAchievements()
+    {
+        _userReadRepository
+            .Setup(x => x.FindProfileByUsernameAsync("alice", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateBaseProfile(Guid.NewGuid(), isPrivate: true));
+
+        Result<UserProfileDto> result = await _handler.Handle(
+            new GetUserProfileByUsernameQuery("alice", Guid.NewGuid()),
+            CancellationToken.None
+        );
+
+        Assert.Null(result.Value.Achievements);
+        _achievementReadRepository.Verify(
+            x => x.GetEarnedAtByDefinitionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 }

@@ -1,0 +1,32 @@
+meta {
+  name: Get My Problems
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/problem/mine?page={{page}}&search={{search}}&size={{size}}&statuses={{statuses}}&timestamp={{timestamp}}
+  body: none
+  auth: oauth2
+}
+
+params:query {
+  page: {{page}}
+  search: {{search}}
+  size: {{size}}
+  statuses: {{statuses}}
+  timestamp: {{timestamp}}
+}
+
+auth:oauth2 {
+  grant_type: implicit
+  callback_url: {{process.env.AUTH0_CALLBACK_URL}}
+  authorization_url: https://{{process.env.AUTH0_DOMAIN}}/authorize?audience={{process.env.AUTH0_AUDIENCE}}
+  client_id: {{process.env.AUTH0_CLIENT_ID}}
+  scope: openid profile email
+  state: 
+  credentials_id: credentials
+  token_placement: header
+  token_header_prefix: Bearer
+  auto_fetch_token: true
+}

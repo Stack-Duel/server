@@ -71,7 +71,7 @@ public static class ApplicationServiceRegistration
 
     private static IServiceCollection AddServices(this IServiceCollection services)
     {
-        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IUserAccessContextCache, UserAccessContextCache>();
         services.AddScoped<IUsernameGeneratorService, UsernameGeneratorService>();
         services.AddScoped<ISlugService, SlugService>();
         services.AddScoped<IProblemLimitService, ProblemLimitService>();

@@ -1,12 +1,13 @@
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Users.GetUserBySub;
 using System.Security.Claims;
 
 namespace StackDuel.Api.Hubs;
 
 [Authorize]
-public sealed partial class SubmissionHub(IUserService userService, ILogger<SubmissionHub> logger) : Hub
+public sealed partial class SubmissionHub(IMediator mediator, ILogger<SubmissionHub> logger) : Hub
 {
     public static string UserGroupName(Guid userId) => $"user:{userId}";
 
@@ -30,7 +31,7 @@ public sealed partial class SubmissionHub(IUserService userService, ILogger<Subm
         if (string.IsNullOrEmpty(sub))
             return null;
 
-        var result = await userService.GetBySubAsync(sub, Context.ConnectionAborted);
+        var result = await mediator.Send(new GetUserBySubQuery(sub), Context.ConnectionAborted);
         return result.IsSuccess ? result.Value.Id : null;
     }
 
