@@ -69,6 +69,7 @@ public static class ApiServiceRegistration
             });
         services.AddSingleton<IGameNotificationService, SignalRGameNotificationService>();
         services.AddSingleton<ISubmissionNotificationService, SignalRSubmissionNotificationService>();
+        services.AddSingleton<IAchievementNotificationService, SignalRAchievementNotificationService>();
 
         return services;
     }
@@ -94,8 +95,7 @@ public static class ApiServiceRegistration
         app.UseAuthorization();
         app.UseMiddleware<AccountContextMiddleware>();
         app.MapControllers();
-        app.MapHub<GameHub>("/hubs/game");
-        app.MapHub<SubmissionHub>("/hubs/submission");
+        app.MapHub<PlayerHub>("/hubs/player");
         app.Map("/hubs/language-server", LanguageServerBridgeEndpoint.HandleAsync).RequireAuthorization();
     }
 }

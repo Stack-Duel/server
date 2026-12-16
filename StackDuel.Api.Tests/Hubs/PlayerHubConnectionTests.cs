@@ -4,12 +4,13 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using StackDuel.Api.Hubs;
+using StackDuel.Application.Notifications;
 using StackDuel.Application.Queries.Users.GetUserBySub;
 using StackDuel.Application.Users.Dtos;
 
 namespace StackDuel.Api.Tests.Hubs;
 
-public class SubmissionHubTests
+public class PlayerHubConnectionTests
 {
     private static UserDto User(Guid id) => new(id, "auth0|abc", "alice", null, null, false, null, default, null, []);
 
@@ -25,14 +26,18 @@ public class SubmissionHubTests
     {
         Guid userId = Guid.NewGuid();
 
-        Assert.Equal($"user:{userId}", SubmissionHub.UserGroupName(userId));
+        Assert.Equal($"user:{userId}", PlayerHub.UserGroupName(userId));
     }
 
     [Fact]
     public async Task OnConnectedAsync_AddsTheResolvedUserToTheirPersonalGroup()
     {
         Guid userId = Guid.NewGuid();
-        SubmissionHub hub = new(MediatorReturning(Result<UserDto>.Success(User(userId))).Object, NullLogger<SubmissionHub>.Instance);
+        PlayerHub hub = new(
+            MediatorReturning(Result<UserDto>.Success(User(userId))).Object,
+            Mock.Of<IGameNotificationService>(),
+            NullLogger<PlayerHub>.Instance
+        );
         HubTestContext context = new();
         context.AttachTo(hub);
 
@@ -52,7 +57,11 @@ public class SubmissionHubTests
     [Fact]
     public async Task OnConnectedAsync_RejectsTheConnectionWhenTheAccountCannotBeResolved()
     {
-        SubmissionHub hub = new(MediatorReturning(Result<UserDto>.NotFound()).Object, NullLogger<SubmissionHub>.Instance);
+        PlayerHub hub = new(
+            MediatorReturning(Result<UserDto>.NotFound()).Object,
+            Mock.Of<IGameNotificationService>(),
+            NullLogger<PlayerHub>.Instance
+        );
         HubTestContext context = new();
         context.AttachTo(hub);
 
@@ -68,7 +77,11 @@ public class SubmissionHubTests
     public async Task OnConnectedAsync_RejectsTheConnectionWhenThereIsNoSubjectClaim()
     {
         Mock<IMediator> mediator = new();
-        SubmissionHub hub = new(mediator.Object, NullLogger<SubmissionHub>.Instance);
+        PlayerHub hub = new(
+            mediator.Object,
+            Mock.Of<IGameNotificationService>(),
+            NullLogger<PlayerHub>.Instance
+        );
         HubTestContext context = new(sub: null);
         context.AttachTo(hub);
 

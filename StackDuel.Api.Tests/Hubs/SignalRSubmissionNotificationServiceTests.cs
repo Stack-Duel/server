@@ -13,7 +13,7 @@ public class SignalRSubmissionNotificationServiceTests
         Mock<IClientProxy> group = new();
         clients.Setup(x => x.Group(It.IsAny<string>())).Returns(group.Object);
 
-        Mock<IHubContext<SubmissionHub>> hubContext = new();
+        Mock<IHubContext<PlayerHub>> hubContext = new();
         hubContext.SetupGet(x => x.Clients).Returns(clients.Object);
 
         Guid userId = Guid.NewGuid();

@@ -10,4 +10,9 @@ public interface IAchievementReadRepository
         Guid userId,
         CancellationToken cancellationToken = default
     );
+
+    Task<AchievementDefinition?> FindDefinitionAsync(
+        Guid definitionId,
+        CancellationToken cancellationToken = default
+    );
 }

@@ -14,14 +14,14 @@ using StackDuel.Domain.Games.Enums;
 
 namespace StackDuel.Api.Tests.Hubs;
 
-public class GameHubTests
+public class PlayerHubGameTests
 {
     private readonly Mock<IMediator> _mediator = new();
     private readonly Mock<IGameNotificationService> _notifications = new();
     private readonly Guid _gameId = Guid.NewGuid();
     private readonly Guid _userId = Guid.NewGuid();
 
-    public GameHubTests()
+    public PlayerHubGameTests()
     {
         _mediator
             .Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()))
@@ -32,12 +32,12 @@ public class GameHubTests
             );
     }
 
-    private GameHub CreateHub(out HubTestContext context)
+    private PlayerHub CreateHub(out HubTestContext context)
     {
-        GameHub hub = new(
+        PlayerHub hub = new(
             _mediator.Object,
             _notifications.Object,
-            NullLogger<GameHub>.Instance
+            NullLogger<PlayerHub>.Instance
         );
         context = new HubTestContext();
         context.AttachTo(hub);
@@ -57,14 +57,14 @@ public class GameHubTests
     [Fact]
     public void GroupNameFor_IsNamespacedByGameId()
     {
-        Assert.Equal($"game:{_gameId}", GameHub.GroupNameFor(_gameId));
+        Assert.Equal($"game:{_gameId}", PlayerHub.GroupNameFor(_gameId));
     }
 
     [Fact]
     public async Task JoinGame_AddsTheConnectionToTheGameGroupWhenTheCallerIsAuthorized()
     {
         SetupGameState(Result<GameStateDto>.Success(null!));
-        GameHub hub = CreateHub(out HubTestContext context);
+        PlayerHub hub = CreateHub(out HubTestContext context);
 
         await hub.JoinGame(_gameId);
 
@@ -78,7 +78,7 @@ public class GameHubTests
     public async Task JoinGame_ThrowsWhenTheGameStateQueryDeniesTheCaller()
     {
         SetupGameState(Result<GameStateDto>.Forbidden());
-        GameHub hub = CreateHub(out HubTestContext context);
+        PlayerHub hub = CreateHub(out HubTestContext context);
 
         await Assert.ThrowsAsync<HubException>(() => hub.JoinGame(_gameId));
 
@@ -91,7 +91,7 @@ public class GameHubTests
     [Fact]
     public async Task JoinGame_RejectsAnEmptyGameId()
     {
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.JoinGame(Guid.Empty));
 
@@ -101,7 +101,7 @@ public class GameHubTests
     [Fact]
     public async Task LeaveGame_RemovesTheConnectionFromTheGameGroup()
     {
-        GameHub hub = CreateHub(out HubTestContext context);
+        PlayerHub hub = CreateHub(out HubTestContext context);
 
         await hub.LeaveGame(_gameId);
 
@@ -119,7 +119,7 @@ public class GameHubTests
     [Fact]
     public async Task LeaveGame_RejectsAnEmptyGameId()
     {
-        GameHub hub = CreateHub(out HubTestContext context);
+        PlayerHub hub = CreateHub(out HubTestContext context);
 
         await Assert.ThrowsAsync<HubException>(() => hub.LeaveGame(Guid.Empty));
 
@@ -133,7 +133,7 @@ public class GameHubTests
     public async Task SendReaction_BroadcastsAnAllowedEmojiForARunningGame()
     {
         SetupGameAccess(Result<GameAccessDto>.Success(new GameAccessDto(GameStatus.Running)));
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await hub.SendReaction(_gameId, "🔥");
 
@@ -146,7 +146,7 @@ public class GameHubTests
     [Fact]
     public async Task SendReaction_RejectsAnEmojiOutsideTheAllowList()
     {
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.SendReaction(_gameId, "🙃"));
 
@@ -157,7 +157,7 @@ public class GameHubTests
     [Fact]
     public async Task SendReaction_RejectsAnEmptyGameId()
     {
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.SendReaction(Guid.Empty, "🔥"));
 
@@ -168,7 +168,7 @@ public class GameHubTests
     public async Task SendReaction_ThrowsWhenTheCallerIsNotAParticipant()
     {
         SetupGameAccess(Result<GameAccessDto>.Forbidden());
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.SendReaction(_gameId, "🔥"));
 
@@ -181,7 +181,7 @@ public class GameHubTests
     public async Task SendReaction_ThrowsWhenTheGameIsNotRunning(GameStatus status)
     {
         SetupGameAccess(Result<GameAccessDto>.Success(new GameAccessDto(status)));
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.SendReaction(_gameId, "🔥"));
 
@@ -192,7 +192,7 @@ public class GameHubTests
     public async Task SendReaction_ThrowsOnASecondReactionInsideTheCooldown()
     {
         SetupGameAccess(Result<GameAccessDto>.Success(new GameAccessDto(GameStatus.Running)));
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await hub.SendReaction(_gameId, "🔥");
 
@@ -215,7 +215,7 @@ public class GameHubTests
     {
         SetupGameAccess(Result<GameAccessDto>.Success(new GameAccessDto(GameStatus.Running)));
         SetupGameState(Result<GameStateDto>.Success(null!));
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await hub.JoinGame(_gameId);
         await hub.SendReaction(_gameId, "🔥");
@@ -229,7 +229,7 @@ public class GameHubTests
         _mediator
             .Setup(x => x.Send(It.IsAny<GetUserBySubQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<UserDto>.NotFound());
-        GameHub hub = CreateHub(out _);
+        PlayerHub hub = CreateHub(out _);
 
         await Assert.ThrowsAsync<HubException>(() => hub.JoinGame(_gameId));
     }
@@ -237,10 +237,10 @@ public class GameHubTests
     [Fact]
     public async Task JoinGame_ThrowsWhenThereIsNoSubjectClaim()
     {
-        GameHub hub = new(
+        PlayerHub hub = new(
             _mediator.Object,
             _notifications.Object,
-            NullLogger<GameHub>.Instance
+            NullLogger<PlayerHub>.Instance
         );
         HubTestContext context = new(sub: null);
         context.AttachTo(hub);

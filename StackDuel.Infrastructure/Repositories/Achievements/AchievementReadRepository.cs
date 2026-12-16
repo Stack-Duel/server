@@ -30,4 +30,12 @@ internal sealed class AchievementReadRepository(StackDuelDbContext context) : IA
                 achievement => achievement.EarnedAt,
                 cancellationToken
             );
+    public async Task<AchievementDefinition?> FindDefinitionAsync(
+        Guid definitionId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await context
+            .AchievementDefinitions.AsNoTracking()
+            .SingleOrDefaultAsync(definition => definition.Id == definitionId, cancellationToken);
+
 }

@@ -1,4 +1,4 @@
-﻿using Ardalis.Result;
+using Ardalis.Result;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -13,11 +13,16 @@ using System.Security.Claims;
 
 namespace StackDuel.Api.Hubs;
 
+/// <summary>
+/// The one hub a signed-in player holds. Game rooms and per-player delivery share a connection because a browser pays for
+/// each hub it opens and the hosted SignalR tier caps concurrent connections, not messages.
+/// Resolving the caller once on connect also means the game methods never re-query for an id.
+/// </summary>
 [Authorize]
-public sealed partial class GameHub(
+public sealed partial class PlayerHub(
     IMediator mediator,
     IGameNotificationService gameNotificationService,
-    ILogger<GameHub> logger
+    ILogger<PlayerHub> logger
 ) : Hub
 {
     private const string UserIdItemKey = "stackduel:userId";
@@ -27,6 +32,23 @@ public sealed partial class GameHub(
     private static readonly TimeSpan ReactionCooldown = TimeSpan.FromMilliseconds(750);
 
     public static string GroupNameFor(Guid gameId) => $"game:{gameId}";
+
+    public static string UserGroupName(Guid userId) => $"user:{userId}";
+
+    public override async Task OnConnectedAsync()
+    {
+        Guid? userId = await ResolveUserIdAsync();
+        if (!userId.HasValue)
+        {
+            LogUnresolvedAccount(Context.ConnectionId);
+            throw new HubException("Unable to resolve the caller's account.");
+        }
+
+        Context.Items[UserIdItemKey] = userId.Value;
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroupName(userId.Value), Context.ConnectionAborted);
+
+        await base.OnConnectedAsync();
+    }
 
     public async Task JoinGame(Guid gameId)
     {
@@ -118,21 +140,33 @@ public sealed partial class GameHub(
             return cachedUserId;
         }
 
+        Guid? userId = await ResolveUserIdAsync();
+        if (!userId.HasValue)
+        {
+            throw new HubException("Unable to resolve the caller's account.");
+        }
+
+        Context.Items[UserIdItemKey] = userId.Value;
+        return userId.Value;
+    }
+
+    private async Task<Guid?> ResolveUserIdAsync()
+    {
         string? sub = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(sub))
         {
-            throw new HubException("Unable to resolve the caller's account.");
+            return null;
         }
 
         var result = await mediator.Send(new GetUserBySubQuery(sub), Context.ConnectionAborted);
-        if (!result.IsSuccess)
-        {
-            throw new HubException("Unable to resolve the caller's account.");
-        }
-
-        Context.Items[UserIdItemKey] = result.Value.Id;
-        return result.Value.Id;
+        return result.IsSuccess ? result.Value.Id : null;
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Rejected hub connection {ConnectionId}: the caller's account could not be resolved."
+    )]
+    private partial void LogUnresolvedAccount(string connectionId);
 
     [LoggerMessage(
         Level = LogLevel.Information,
