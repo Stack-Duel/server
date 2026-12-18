@@ -9,6 +9,11 @@ namespace StackDuel.Infrastructure.TestCaseGeneration;
 internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
 {
     private const string DefaultCharset = "abcdefghijklmnopqrstuvwxyz";
+    private const int DefaultMin = -1000;
+    private const int DefaultMax = 1000;
+    private const int DefaultLengthMin = 1;
+    private const int DefaultLengthMax = 10;
+    private const int DistinctDrawAttemptsPerElement = 10;
 
     public IReadOnlyList<GeneratedValue> GenerateInputs(TestCaseGenerationSpec spec, int caseIndex)
     {
@@ -22,12 +27,12 @@ internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
         return parameter.ValueType switch
         {
             GenerationValueTypes.Integer => new GeneratedValue(
-                random.Int((int)(parameter.Min ?? -1000), (int)(parameter.Max ?? 1000)).ToString(),
+                random.Int(IntegerMin(parameter), IntegerMax(parameter)).ToString(),
                 parameter.ValueType
             ),
 
             GenerationValueTypes.Double => new GeneratedValue(
-                random.Double(parameter.Min ?? 0, parameter.Max ?? 1000).ToString("R"),
+                random.Double(DoubleMin(parameter), DoubleMax(parameter)).ToString("R"),
                 parameter.ValueType
             ),
 
@@ -39,7 +44,7 @@ internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
             ),
 
             GenerationValueTypes.IntegerArray => new GeneratedValue(
-                JsonSerializer.Serialize(GenerateIntArray(parameter, random)),
+                JsonSerializer.Serialize(ShapeIntArray(parameter, GenerateIntArray(parameter, random))),
                 parameter.ValueType
             ),
 
@@ -49,26 +54,88 @@ internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
 
     private static string GenerateString(GenerationParameterSpec parameter, Randomizer random)
     {
-        int minLength = parameter.LengthMin ?? 1;
-        int maxLength = parameter.LengthMax ?? Math.Max(minLength, 10);
-        string charset = string.IsNullOrEmpty(parameter.Charset) ? DefaultCharset : parameter.Charset;
+        LengthConstraint? length = parameter.Constraint<LengthConstraint>();
+        int minLength = length?.Min ?? DefaultLengthMin;
+        int maxLength = length?.Max ?? Math.Max(minLength, DefaultLengthMax);
+
+        string charset = parameter.Constraint<CharsetConstraint>()?.Chars ?? DefaultCharset;
 
         return random.String2(minLength, maxLength, charset);
     }
 
     private static int[] GenerateIntArray(GenerationParameterSpec parameter, Randomizer random)
     {
-        int minLength = parameter.LengthMin ?? 1;
-        int maxLength = parameter.LengthMax ?? Math.Max(minLength, 10);
+        LengthConstraint? lengthConstraint = parameter.Constraint<LengthConstraint>();
+        int minLength = lengthConstraint?.Min ?? DefaultLengthMin;
+        int maxLength = lengthConstraint?.Max ?? Math.Max(minLength, DefaultLengthMax);
         int length = random.Int(minLength, maxLength);
 
-        int min = (int)(parameter.Min ?? -1000);
-        int max = (int)(parameter.Max ?? 1000);
+        int min = IntegerMin(parameter);
+        int max = IntegerMax(parameter);
 
+        return parameter.Has(GenerationConstraintKinds.Distinct)
+            ? DrawDistinct(length, min, max, random)
+            : DrawAny(length, min, max, random);
+    }
+
+    private static int[] DrawAny(int length, int min, int max, Randomizer random)
+    {
         int[] values = new int[length];
         for (int i = 0; i < length; i++)
             values[i] = random.Int(min, max);
 
         return values;
     }
+
+    private static int[] DrawDistinct(int length, int min, int max, Randomizer random)
+    {
+        long available = (long)max - min + 1;
+        int target = available < length ? (int)available : length;
+
+        HashSet<int> seen = new(target);
+        List<int> drawn = new(target);
+        int attempts = target * DistinctDrawAttemptsPerElement;
+
+        while (drawn.Count < target && attempts-- > 0)
+        {
+            int candidate = random.Int(min, max);
+            if (seen.Add(candidate))
+                drawn.Add(candidate);
+        }
+
+        for (int candidate = min; drawn.Count < target && candidate <= max; candidate++)
+        {
+            if (seen.Add(candidate))
+                drawn.Add(candidate);
+        }
+
+        return [.. drawn];
+    }
+
+    private static int[] ShapeIntArray(GenerationParameterSpec parameter, int[] values)
+    {
+        SortedConstraint? sorted = parameter.Constraint<SortedConstraint>();
+
+        if (sorted is null)
+            return values;
+
+        Array.Sort(values);
+
+        if (sorted.Direction == SortDirection.Descending)
+            Array.Reverse(values);
+
+        return values;
+    }
+
+    private static int IntegerMin(GenerationParameterSpec parameter) =>
+        (int)(parameter.Constraint<RangeConstraint>()?.Min ?? DefaultMin);
+
+    private static int IntegerMax(GenerationParameterSpec parameter) =>
+        (int)(parameter.Constraint<RangeConstraint>()?.Max ?? DefaultMax);
+
+    private static double DoubleMin(GenerationParameterSpec parameter) =>
+        parameter.Constraint<RangeConstraint>()?.Min ?? 0;
+
+    private static double DoubleMax(GenerationParameterSpec parameter) =>
+        parameter.Constraint<RangeConstraint>()?.Max ?? DefaultMax;
 }

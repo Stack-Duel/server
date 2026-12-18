@@ -101,7 +101,7 @@ public class SetProblemGenerationParametersValidatorTests
         );
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.PropertyName.Contains("LengthMax"));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains("Length must be between"));
     }
 
     [Fact]
