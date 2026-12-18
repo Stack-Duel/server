@@ -104,3 +104,15 @@ public sealed record SortedConstraint(SortDirection Direction = SortDirection.As
             ? $"{parameterName} is sorted descending"
             : $"{parameterName} is sorted ascending";
 }
+/// <summary>
+/// A constraint kind the platform does not recognise. Only ever produced when mapping an
+/// author's request, so validation rejects it by name instead of the mapping throwing.
+/// </summary>
+public sealed record UnknownConstraint(string RequestedKind) : GenerationConstraint
+{
+    public override string Kind => RequestedKind;
+
+    public override GenerationStage Stage => GenerationStage.Assert;
+
+    public override string? Describe(string parameterName) => null;
+}

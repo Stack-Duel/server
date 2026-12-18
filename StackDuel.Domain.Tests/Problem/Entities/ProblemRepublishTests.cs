@@ -192,7 +192,7 @@ public class ProblemRepublishTests
         ProblemEntity problem = CreatePublishedProblem();
 
         problem.SetGenerationParameters(
-            [new GenerationParameterSpec("text", "string", null, null, 1, 24, "abc")],
+            [new GenerationParameterSpec("text", "string", [new LengthConstraint(1, 24), new CharsetConstraint("abc")])],
             "integer",
             20,
             7

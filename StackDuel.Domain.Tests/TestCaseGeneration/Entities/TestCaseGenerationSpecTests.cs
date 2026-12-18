@@ -7,8 +7,8 @@ public class TestCaseGenerationSpecTests
 {
     private static readonly GenerationParameterSpec[] ValidParameters =
     [
-        new("nums", "integer_array", Min: -10, Max: 10, LengthMin: 2, LengthMax: 6, Charset: null),
-        new("target", "integer", Min: -10, Max: 10, LengthMin: null, LengthMax: null, Charset: null),
+        new("nums", "integer_array", [new RangeConstraint(-10, 10), new LengthConstraint(2, 6)]),
+        new("target", "integer", [new RangeConstraint(-10, 10)]),
     ];
 
     private static TestCaseGenerationSpec CreateSpec(

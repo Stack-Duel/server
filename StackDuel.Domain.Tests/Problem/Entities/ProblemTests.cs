@@ -186,7 +186,7 @@ public class ProblemTests
 
     private static void SetValidGenerationParameters(ProblemEntity problem) =>
         problem.SetGenerationParameters(
-            [new GenerationParameterSpec("n", "int", 1, 10, null, null, null)],
+            [new GenerationParameterSpec("n", "int", [new RangeConstraint(1, 10)])],
             "int",
             25,
             99

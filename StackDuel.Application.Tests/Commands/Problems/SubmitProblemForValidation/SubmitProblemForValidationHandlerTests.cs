@@ -68,7 +68,7 @@ public class SubmitProblemForValidationHandlerTests
 
     private static void SetGenerationParameters(Problem problem) =>
         problem.SetGenerationParameters(
-            [new GenerationParameterSpec("n", "int", 1, 10, null, null, null)],
+            [new GenerationParameterSpec("n", "int", [new RangeConstraint(1, 10)])],
             "int",
             25,
             99
@@ -320,7 +320,7 @@ public class SubmitProblemForValidationHandlerTests
         AttachSampleTestCase(AddSetupWithReferenceSolution(problem), inputCount: 2);
 
         problem.SetGenerationParameters(
-            [new GenerationParameterSpec("asdfa", "integer", 1, 4123, null, null, null)],
+            [new GenerationParameterSpec("asdfa", "integer", [new RangeConstraint(1, 4123)])],
             "integer",
             20,
             12345

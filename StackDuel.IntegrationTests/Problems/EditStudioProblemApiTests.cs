@@ -462,7 +462,7 @@ public sealed class EditStudioProblemApiTests(IntegrationTestEnvironment environ
         );
         request.Content = JsonContent.Create(
             new SetProblemGenerationParametersRequest(
-                [new GenerationParameterRequestItem("nums", "integer_array", 0, 100, 1, 50, null)],
+                [new GenerationParameterRequestItem("nums", "integer_array", [new GenerationConstraintRequestItem("range", 0, 100, null, null), new GenerationConstraintRequestItem("length", 1, 50, null, null)])],
                 OutputValueType: "integer",
                 TargetCaseCount: 25,
                 Seed: 4242
@@ -501,7 +501,7 @@ public sealed class EditStudioProblemApiTests(IntegrationTestEnvironment environ
         );
         request.Content = JsonContent.Create(
             new SetProblemGenerationParametersRequest(
-                [new GenerationParameterRequestItem("nums", "integer", 0, 10, null, null, null)],
+                [new GenerationParameterRequestItem("nums", "integer", [new GenerationConstraintRequestItem("range", 0, 10, null, null)])],
                 OutputValueType: "integer",
                 TargetCaseCount: 10,
                 Seed: 1

@@ -59,14 +59,6 @@ public class GenerationParameterSpecSerializationTests
     }
 
     [Fact]
-    public void LegacyConstructor_WithNoBounds_ProducesNoConstraints()
-    {
-        GenerationParameterSpec parameter = new("flag", GenerationValueTypes.Boolean, null, null, null, null, null);
-
-        Assert.Empty(parameter.Constraints);
-    }
-
-    [Fact]
     public void Serialize_WritesAnExplicitKindDiscriminatorPerConstraint()
     {
         GenerationParameterSpec parameter = new(

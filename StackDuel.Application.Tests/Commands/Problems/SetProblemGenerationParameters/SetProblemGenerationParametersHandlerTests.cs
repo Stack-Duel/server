@@ -44,7 +44,7 @@ public class SetProblemGenerationParametersHandlerTests
         _handler.Handle(
             new SetProblemGenerationParametersCommand(
                 problemId,
-                [new GenerationParameterSpec("numbers", GenerationValueTypes.IntegerArray, -5, 5, 1, 20, null)],
+                [new GenerationParameterSpec("numbers", GenerationValueTypes.IntegerArray, [new RangeConstraint(-5, 5), new LengthConstraint(1, 20)])],
                 GenerationValueTypes.Integer,
                 TargetCaseCount: 40,
                 Seed: 7
