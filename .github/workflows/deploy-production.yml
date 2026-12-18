@@ -72,12 +72,12 @@ jobs:
           sparse-checkout: scripts
           sparse-checkout-cone-mode: false
 
-      - name: Verify migrator image reference
+      - name: Verify image reference
         env:
-          MIGRATOR_IMAGE: ${{ needs.build.outputs.migrator-image }}
+          IMAGE: ${{ needs.build.outputs.image }}
         run: |
-          if [[ -z "$MIGRATOR_IMAGE" ]]; then
-            echo "Build produced no migrator image reference. Was it called with container: push?"
+          if [[ -z "$IMAGE" ]]; then
+            echo "Build produced no image reference. Was it called with container: push?"
             exit 1
           fi
 
@@ -90,7 +90,8 @@ jobs:
 
       - name: Apply schema, reference, and content scripts
         env:
-          MIGRATOR_IMAGE: ${{ needs.build.outputs.migrator-image }}
+          MIGRATOR_IMAGE: ${{ needs.build.outputs.image }}
+          MIGRATION_COMMAND: "migrator/stackduel-data.dll migrate"
           JOB_NAME: ${{ env.AZURE_MIGRATION_JOB }}
           RESOURCE_GROUP: ${{ env.AZURE_RESOURCE_GROUP }}
         run: bash ./scripts/run-migration-job.sh
