@@ -47,7 +47,7 @@ public sealed record GenerationParameterSpec
     public bool Has(string constraintKind) =>
         Constraints.Any(constraint => constraint.Kind == constraintKind);
 
-    private static IReadOnlyList<GenerationConstraint> BuildConstraints(
+    private static List<GenerationConstraint> BuildConstraints(
         double? min,
         double? max,
         int? lengthMin,

@@ -65,5 +65,5 @@ public static class GenerationTypeCatalog
 
     public static bool Allows(string? valueType, string constraintKind) => Find(valueType)?.Allows(constraintKind) == true;
 
-    private static IReadOnlySet<string> Set(params string[] kinds) => new HashSet<string>(kinds, StringComparer.Ordinal);
+    private static HashSet<string> Set(params string[] kinds) => new HashSet<string>(kinds, StringComparer.Ordinal);
 }

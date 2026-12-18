@@ -50,8 +50,10 @@ public sealed record RangeConstraint(double? Min, double? Max) : GenerationConst
             _ => null,
         };
 
+    private const double LargestExactIntegerDouble = 9007199254740992;
+
     private static string FormatBound(double value) =>
-        value == Math.Floor(value) && Math.Abs(value) < 1e15
+        double.IsInteger(value) && Math.Abs(value) < LargestExactIntegerDouble
             ? ((long)value).ToString(CultureInfo.InvariantCulture)
             : value.ToString("G", CultureInfo.InvariantCulture);
 }
