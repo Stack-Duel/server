@@ -6,7 +6,7 @@ set -euo pipefail
 : "${MIGRATOR_IMAGE:?Missing MIGRATOR_IMAGE}"
 
 container_name="${CONTAINER_NAME:-migrator}"
-migration_command="${MIGRATION_COMMAND:-migrate}"
+read -r -a migration_args <<< "${MIGRATION_COMMAND:-migrate}"
 poll_interval_seconds="${POLL_INTERVAL_SECONDS:-10}"
 timeout_seconds="${TIMEOUT_SECONDS:-1800}"
 
@@ -38,7 +38,7 @@ az containerapp job update \
 execution_name=$(az containerapp job start \
   --name "${JOB_NAME}" \
   --resource-group "${RESOURCE_GROUP}" \
-  --args "${migration_command}" \
+  --args "${migration_args[@]}" \
   --query name \
   --output tsv)
 

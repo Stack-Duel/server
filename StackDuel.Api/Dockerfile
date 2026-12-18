@@ -34,14 +34,11 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR "/src/StackDuel.Data"
 RUN dotnet publish "./StackDuel.Data.csproj" -c $BUILD_CONFIGURATION -o /app/publish-migrator /p:UseAppHost=false
 
-FROM base AS migrator
-WORKDIR /app
-COPY --from=publish-migrator /app/publish-migrator .
-ENV NO_COLOR=1
-ENTRYPOINT ["dotnet", "stackduel-data.dll"]
-
 # This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
-ENTRYPOINT ["dotnet", "StackDuel.Api.dll"]
+COPY --from=publish /app/publish ./api
+COPY --from=publish-migrator /app/publish-migrator ./migrator
+ENV NO_COLOR=1
+ENTRYPOINT ["dotnet"]
+CMD ["api/StackDuel.Api.dll"]
