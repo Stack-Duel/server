@@ -39,11 +39,22 @@ public sealed class UserAccessApiTests(IntegrationTestEnvironment environment) :
     }
 
     [Fact]
-    public async Task GetAccount_returns_not_found_when_unauthenticated()
+    public async Task GetAccount_returns_unauthorized_when_unauthenticated()
     {
         HttpResponseMessage response = await Client.GetAsync("/api/v1/user");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpsertAccount_returns_unauthorized_when_unauthenticated()
+    {
+        HttpResponseMessage response = await Client.PutAsJsonAsync(
+            "/api/v1/user",
+            new UpsertUserRequest("anyone", null, null)
+        );
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private async Task CreateAccountAsync(string sub, string username)

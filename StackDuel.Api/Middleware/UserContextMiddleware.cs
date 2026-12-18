@@ -8,7 +8,7 @@ using System.Security.Claims;
 namespace StackDuel.Api.Middleware;
 
 public partial class AccountContextMiddleware(
-    IUserService userService,
+    IUserAccessContextCache userAccessContextCache,
     IFeatureFlagResolutionService featureFlagResolutionService,
     UserContext userContext,
     ILogger<AccountContextMiddleware> logger
@@ -32,7 +32,7 @@ public partial class AccountContextMiddleware(
 
         if (requiresUser && !string.IsNullOrEmpty(sub))
         {
-            var result = await userService.GetAccessContextBySubAsync(sub, context.RequestAborted);
+            var result = await userAccessContextCache.GetBySubAsync(sub, context.RequestAborted);
             if (result.IsSuccess)
             {
                 userContext.User = result.Value.User;
@@ -59,7 +59,7 @@ public partial class AccountContextMiddleware(
 
             if (!string.IsNullOrEmpty(sub))
             {
-                var result = await userService.GetAccessContextBySubAsync(sub, context.RequestAborted);
+                var result = await userAccessContextCache.GetBySubAsync(sub, context.RequestAborted);
                 if (result.IsSuccess)
                 {
                     userContext.User = result.Value.User;

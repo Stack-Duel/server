@@ -1,13 +1,18 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
 using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.Submission;
 using StackDuel.Application;
+using StackDuel.Application.Commands.Submissions.CreateSubmission;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Submissions;
+using StackDuel.Application.Queries.Submissions.GetAdminSubmissionDetail;
+using StackDuel.Application.Queries.Submissions.GetAdminSubmissionsPageable;
+using StackDuel.Application.Queries.Submissions.GetSubmissionProblemSnapshot;
+using StackDuel.Application.Queries.Submissions.GetSubmissionStatus;
 using StackDuel.Application.Submissions.Dtos;
 using StackDuel.Domain.Authorization.Rbac;
 using System.Linq;
@@ -17,7 +22,7 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.Submissions)]
-public sealed class SubmissionController(ISubmissionService submissionService, UserContext userContext) : ControllerBase
+public sealed class SubmissionController(IMediator mediator, UserContext userContext) : ControllerBase
 {
     [HttpPost("run")]
     [RequireUser]
@@ -34,8 +39,8 @@ public sealed class SubmissionController(ISubmissionService submissionService, U
             return this.ToActionResult(Result<Guid>.Unauthorized());
 
         return this.ToActionResult(
-            await submissionService.CreateSubmissionAsync(
-                new CreateSubmissionDto(
+            await mediator.Send(
+                new CreateSubmissionCommand(
                     request.ProblemSetupId,
                     Domain.Submissions.Enums.SubmissionType.Run,
                     request.Code,
@@ -64,8 +69,8 @@ public sealed class SubmissionController(ISubmissionService submissionService, U
             return this.ToActionResult(Result<Guid>.Unauthorized());
 
         return this.ToActionResult(
-            await submissionService.CreateSubmissionAsync(
-                new CreateSubmissionDto(
+            await mediator.Send(
+                new CreateSubmissionCommand(
                     request.ProblemSetupId,
                     Domain.Submissions.Enums.SubmissionType.Submit,
                     request.Code,
@@ -90,14 +95,16 @@ public sealed class SubmissionController(ISubmissionService submissionService, U
     )
     {
         return this.ToActionResult(
-            await submissionService.GetAdminSubmissionsPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                query.Id,
+            await mediator.Send(
+                new GetAdminSubmissionsPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    query.Id
+                ),
                 cancellationToken
             )
         );
@@ -116,7 +123,7 @@ public sealed class SubmissionController(ISubmissionService submissionService, U
     )
     {
         return this.ToActionResult(
-            await submissionService.GetAdminSubmissionDetailAsync(submissionId, cancellationToken)
+            await mediator.Send(new GetAdminSubmissionDetailQuery(submissionId), cancellationToken)
         );
     }
 
@@ -135,7 +142,7 @@ public sealed class SubmissionController(ISubmissionService submissionService, U
             return this.ToActionResult(Result<SubmissionStatusDto>.Unauthorized());
 
         return this.ToActionResult(
-            await submissionService.GetSubmissionStatusAsync(submissionId, userContext.User.Id, cancellationToken)
+            await mediator.Send(new GetSubmissionStatusQuery(submissionId, userContext.User.Id), cancellationToken)
         );
     }
 
@@ -154,9 +161,8 @@ public sealed class SubmissionController(ISubmissionService submissionService, U
             return this.ToActionResult(Result<SubmissionProblemSnapshotDto>.Unauthorized());
 
         return this.ToActionResult(
-            await submissionService.GetSubmissionProblemSnapshotAsync(
-                submissionId,
-                userContext.User.Id,
+            await mediator.Send(
+                new GetSubmissionProblemSnapshotQuery(submissionId, userContext.User.Id),
                 cancellationToken
             )
         );

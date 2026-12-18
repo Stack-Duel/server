@@ -1,4 +1,5 @@
 using Npgsql;
+using StackDuel.Domain.Achievements.Enums;
 using StackDuel.Domain.Authorization.Rbac.Enums;
 using StackDuel.Domain.Submissions.Enums;
 
@@ -526,4 +527,102 @@ public sealed class TestDataSeeder(string connectionString)
 
         return gameId;
     }
+
+    public async Task<Guid> CreateAchievementDefinitionAsync(
+        string code,
+        string name,
+        AchievementCategory category = AchievementCategory.Solving,
+        AchievementTier tier = AchievementTier.Bronze,
+        AchievementStat? criteriaStat = AchievementStat.AcceptedSolveCount,
+        int? criteriaThreshold = 1,
+        bool isSecret = false,
+        bool isActive = true,
+        string description = "test achievement",
+        string iconKey = "test-icon",
+        CancellationToken cancellationToken = default
+    )
+    {
+        Guid definitionId = Guid.NewGuid();
+
+        await ExecuteAsync(
+            """
+            INSERT INTO achievement_definitions
+                (id, code, name, description, category, tier, icon_key, is_secret, is_active,
+                 criteria_type, criteria_stat, criteria_threshold, custom_rule_key, created_at)
+            VALUES (@id, @code, @name, @description, @category, @tier, @iconKey, @isSecret, @isActive,
+                    @criteriaType, @criteriaStat, @criteriaThreshold, null, now())
+            """,
+            cancellationToken,
+            ("id", definitionId),
+            ("code", code),
+            ("name", name),
+            ("description", description),
+            ("category", (int)category),
+            ("tier", (int)tier),
+            ("iconKey", iconKey),
+            ("isSecret", isSecret),
+            ("isActive", isActive),
+            ("criteriaType", (int)AchievementCriteriaType.Threshold),
+            ("criteriaStat", criteriaStat.HasValue ? (int)criteriaStat.Value : DBNull.Value),
+            ("criteriaThreshold", criteriaThreshold.HasValue ? criteriaThreshold.Value : DBNull.Value)
+        );
+
+        return definitionId;
+    }
+
+    public Task AwardAchievementAsync(
+        Guid userId,
+        Guid definitionId,
+        DateTime? earnedAt = null,
+        CancellationToken cancellationToken = default
+    ) =>
+        ExecuteAsync(
+            """
+            INSERT INTO user_achievements (id, user_id, achievement_definition_id, earned_at)
+            VALUES (@id, @userId, @definitionId, @earnedAt)
+            """,
+            cancellationToken,
+            ("id", Guid.NewGuid()),
+            ("userId", userId),
+            ("definitionId", definitionId),
+            ("earnedAt", earnedAt ?? DateTime.UtcNow)
+        );
+
+    public Task SetUserStatsAsync(
+        Guid userId,
+        int acceptedSolveCount = 0,
+        int longestSolveStreak = 0,
+        int gamesPlayed = 0,
+        int gamesWon = 0,
+        int longestWinStreak = 0,
+        int bugReportsSubmitted = 0,
+        CancellationToken cancellationToken = default
+    ) =>
+        ExecuteAsync(
+            """
+            INSERT INTO user_stats
+                (id, user_id, accepted_solve_count, current_solve_streak, longest_solve_streak,
+                 games_played, games_won, games_lost, games_drawn, current_win_streak,
+                 longest_win_streak, bug_reports_submitted, solved_difficulty_mask)
+            VALUES (@id, @userId, @acceptedSolveCount, 0, @longestSolveStreak,
+                    @gamesPlayed, @gamesWon, 0, 0, 0,
+                    @longestWinStreak, @bugReportsSubmitted, 0)
+            ON CONFLICT (user_id) DO UPDATE SET
+                accepted_solve_count = excluded.accepted_solve_count,
+                longest_solve_streak = excluded.longest_solve_streak,
+                games_played = excluded.games_played,
+                games_won = excluded.games_won,
+                longest_win_streak = excluded.longest_win_streak,
+                bug_reports_submitted = excluded.bug_reports_submitted
+            """,
+            cancellationToken,
+            ("id", Guid.NewGuid()),
+            ("userId", userId),
+            ("acceptedSolveCount", acceptedSolveCount),
+            ("longestSolveStreak", longestSolveStreak),
+            ("gamesPlayed", gamesPlayed),
+            ("gamesWon", gamesWon),
+            ("longestWinStreak", longestWinStreak),
+            ("bugReportsSubmitted", bugReportsSubmitted)
+        );
 }

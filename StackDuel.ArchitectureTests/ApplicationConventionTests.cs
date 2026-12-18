@@ -8,9 +8,9 @@ namespace StackDuel.ArchitectureTests;
 
 public class ApplicationConventionTests
 {
-    private const int MessagesAwaitingVisibilityNormalization = 45;
-    private const int ControllersAwaitingFacadeRemoval = 17;
-    private const int ServicesAwaitingFacadeRemoval = 17;
+    private const int MessagesAwaitingVisibilityNormalization = 0;
+    private const int ControllersAwaitingFacadeRemoval = 0;
+    private const int ServicesAwaitingFacadeRemoval = 1;
 
     private static readonly Assembly ApplicationAssembly = typeof(ICommand).Assembly;
     private static readonly Assembly ApiAssembly = typeof(Api.Controllers.GameController).Assembly;

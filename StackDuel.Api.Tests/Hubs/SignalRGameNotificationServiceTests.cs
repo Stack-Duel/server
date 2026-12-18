@@ -18,7 +18,7 @@ public class SignalRGameNotificationServiceTests
 
     public SignalRGameNotificationServiceTests()
     {
-        Mock<IHubContext<GameHub>> hubContext = new();
+        Mock<IHubContext<PlayerHub>> hubContext = new();
         _clients.Setup(x => x.Group(It.IsAny<string>())).Returns(_group.Object);
         hubContext.SetupGet(x => x.Clients).Returns(_clients.Object);
         _service = new SignalRGameNotificationService(hubContext.Object);

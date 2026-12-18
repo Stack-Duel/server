@@ -16,7 +16,36 @@ internal sealed class RabbitMqMessagePublisher(IConnection connection) : IMessag
         byte[] body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
         var props = channel.CreateBasicProperties();
         props.Persistent = true;
+        if (message is IIdempotentMessage idempotentMessage)
+            props.MessageId = idempotentMessage.IdempotencyKey;
         channel.BasicPublish(exchange: "", routingKey: queueName, basicProperties: props, body: body);
+        return Task.CompletedTask;
+    }
+
+    public Task PublishBatchAsync<T>(IReadOnlyCollection<T> messages, CancellationToken cancellationToken = default)
+        where T : class, IMessage
+    {
+        if (messages.Count == 0)
+            return Task.CompletedTask;
+
+        using var channel = connection.CreateModel();
+        string queueName = QueueNames.ForType<T>();
+        channel.QueueDeclare(queueName, durable: true, exclusive: false, autoDelete: false);
+        channel.ConfirmSelect();
+
+        foreach (T message in messages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var properties = channel.CreateBasicProperties();
+            properties.Persistent = true;
+            if (message is IIdempotentMessage idempotentMessage)
+                properties.MessageId = idempotentMessage.IdempotencyKey;
+
+            byte[] body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
+            channel.BasicPublish(exchange: "", routingKey: queueName, basicProperties: properties, body: body);
+        }
+
+        channel.WaitForConfirmsOrDie();
         return Task.CompletedTask;
     }
 

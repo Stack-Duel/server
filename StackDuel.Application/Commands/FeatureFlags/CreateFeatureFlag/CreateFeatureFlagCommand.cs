@@ -3,7 +3,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.FeatureFlags.CreateFeatureFlag;
 
-internal sealed record CreateFeatureFlagCommand(string Key, string Name, string Description, bool DefaultEnabled)
+public sealed record CreateFeatureFlagCommand(string Key, string Name, string Description, bool DefaultEnabled)
     : ICommand<Guid>,
         IAuditableCommand
 {

@@ -1,5 +1,7 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,9 +10,20 @@ using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.User;
 using StackDuel.Api.Responses.User;
 using StackDuel.Application;
+using StackDuel.Application.Achievements.Dtos;
+using StackDuel.Application.Commands.Users.SelectUserAvatar;
+using StackDuel.Application.Commands.Users.UpdateProfilePrivacy;
+using StackDuel.Application.Commands.Users.UpdateUserGroups;
+using StackDuel.Application.Commands.Users.UploadUserAvatar;
+using StackDuel.Application.Commands.Users.UpsertUser;
 using StackDuel.Application.Images;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Users;
+using StackDuel.Application.Queries.Achievements.GetMyAchievements;
+using StackDuel.Application.Queries.Users.GetAdminUserDetail;
+using StackDuel.Application.Queries.Users.GetAdminUsersPageable;
+using StackDuel.Application.Queries.Users.GetUserAvatarHistory;
+using StackDuel.Application.Queries.Users.GetUserGameStats;
+using StackDuel.Application.Queries.Users.GetUserProfileByUsername;
 using StackDuel.Application.Users.Dtos;
 using StackDuel.Application.Users.Dtos.Admin;
 using StackDuel.Domain.Authorization.Rbac;
@@ -21,10 +34,12 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class UserController(IUserService userService, UserContext userContext) : ControllerBase
+public sealed class UserController(IMediator mediator, UserContext userContext) : ControllerBase
 {
     [HttpGet]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public ActionResult<UserResponse> GetAccount()
     {
@@ -35,8 +50,10 @@ public sealed class UserController(IUserService userService, UserContext userCon
     }
 
     [HttpPut]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> UpsertAccount(
         [FromBody] UpsertUserRequest request,
@@ -51,9 +68,9 @@ public sealed class UserController(IUserService userService, UserContext userCon
         }
 
         return this.ToActionResult(
-            await userService.UpsertAccountAsync(
-                sub,
-                new UpsertUserDto(
+            await mediator.Send(
+                new UpsertUserCommand(
+                    sub,
                     request.Username,
                     request.Picture,
                     request.Bio,
@@ -71,7 +88,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
     public async Task<ActionResult<UserProfileDto>> GetProfile(string username, CancellationToken cancellationToken)
     {
         return this.ToActionResult(
-            await userService.GetProfileByUsernameAsync(username, userContext.User?.Id, cancellationToken)
+            await mediator.Send(new GetUserProfileByUsernameQuery(username, userContext.User?.Id), cancellationToken)
         );
     }
 
@@ -84,7 +101,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
     )
     {
         return this.ToActionResult(
-            await userService.GetGameStatsByUsernameAsync(username, userContext.User?.Id, cancellationToken)
+            await mediator.Send(new GetUserGameStatsQuery(username, userContext.User?.Id), cancellationToken)
         );
     }
 
@@ -102,7 +119,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await userService.UpdateProfilePrivacyAsync(userContext.User.Id, request.IsPrivate, cancellationToken)
+            await mediator.Send(new UpdateProfilePrivacyCommand(userContext.User.Id, request.IsPrivate), cancellationToken)
         );
     }
 
@@ -138,7 +155,21 @@ public sealed class UserController(IUserService userService, UserContext userCon
         await file.CopyToAsync(stream, cancellationToken);
 
         return this.ToActionResult(
-            await userService.UploadAvatarAsync(userContext.User.Id, stream.ToArray(), file.FileName, cancellationToken)
+            await mediator.Send(new UploadUserAvatarCommand(userContext.User.Id, stream.ToArray(), file.FileName), cancellationToken)
+        );
+    }
+
+    [HttpGet("achievements")]
+    [RequireUser]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<MyAchievementsDto>> GetMyAchievements(CancellationToken cancellationToken)
+    {
+        if (userContext.User is null)
+            return this.ToActionResult(Result<MyAchievementsDto>.Unauthorized());
+
+        return this.ToActionResult(
+            await mediator.Send(new GetMyAchievementsQuery(userContext.User.Id), cancellationToken)
         );
     }
 
@@ -151,7 +182,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
         if (userContext.User is null)
             return this.ToActionResult(Result<IReadOnlyList<UserAvatarDto>>.Unauthorized());
 
-        return this.ToActionResult(await userService.GetAvatarHistoryAsync(userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetUserAvatarHistoryQuery(userContext.User.Id), cancellationToken));
     }
 
     [HttpPut("avatar/{avatarId:guid}")]
@@ -165,7 +196,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await userService.SelectAvatarAsync(userContext.User.Id, avatarId, cancellationToken)
+            await mediator.Send(new SelectUserAvatarCommand(userContext.User.Id, avatarId), cancellationToken)
         );
     }
 
@@ -180,14 +211,16 @@ public sealed class UserController(IUserService userService, UserContext userCon
     )
     {
         return this.ToActionResult(
-            await userService.GetAdminUsersPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                query.Search,
+            await mediator.Send(
+                    new GetAdminUsersPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    query.Search
+                    ),
                 cancellationToken
             )
         );
@@ -201,7 +234,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AdminUserDetailDto>> GetAdminUserDetail(Guid id, CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await userService.GetAdminUserDetailAsync(id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetAdminUserDetailQuery(id), cancellationToken));
     }
 
     [HttpPut("{id:guid}/groups")]
@@ -217,7 +250,7 @@ public sealed class UserController(IUserService userService, UserContext userCon
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await userService.UpdateUserGroupsAsync(id, request.GroupIds, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new UpdateUserGroupsCommand(id, request.GroupIds), cancellationToken));
     }
 
     private string? GetSub() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

@@ -3,7 +3,7 @@ using StackDuel.Application.Notifications;
 
 namespace StackDuel.Api.Hubs;
 
-internal sealed class SignalRSubmissionNotificationService(IHubContext<SubmissionHub> hubContext)
+internal sealed class SignalRSubmissionNotificationService(IHubContext<PlayerHub> hubContext)
     : ISubmissionNotificationService
 {
     public const string SubmissionCompletedMethod = "SubmissionCompleted";
@@ -15,7 +15,7 @@ internal sealed class SignalRSubmissionNotificationService(IHubContext<Submissio
     {
         var payload = new { submissionId };
         return hubContext
-            .Clients.Group(SubmissionHub.UserGroupName(userId))
+            .Clients.Group(PlayerHub.UserGroupName(userId))
             .SendAsync(SubmissionCompletedMethod, payload);
     }
 }

@@ -4,7 +4,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Problems.AddProblemSetup;
 
-internal sealed record AddProblemSetupCommand(
+public sealed record AddProblemSetupCommand(
     Guid ProblemId,
     Guid LanguageVersionId,
     Guid? RequestedByUserId = null

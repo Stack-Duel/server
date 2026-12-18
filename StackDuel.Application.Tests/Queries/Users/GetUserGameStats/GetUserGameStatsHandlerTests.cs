@@ -11,15 +11,24 @@ namespace StackDuel.Application.Tests.Queries.Users.GetUserGameStats;
 public class GetUserGameStatsHandlerTests
 {
     private Mock<IUserReadRepository> _userReadRepository = null!;
+    private Mock<IUserStatsReadRepository> _userStatsReadRepository = null!;
     private Mock<IGameReadRepository> _gameReadRepository = null!;
     private GetUserGameStatsHandler _handler = null!;
 
     public GetUserGameStatsHandlerTests()
     {
         _userReadRepository = new Mock<IUserReadRepository>();
+        _userStatsReadRepository = new Mock<IUserStatsReadRepository>();
         _gameReadRepository = new Mock<IGameReadRepository>();
 
-        _handler = new GetUserGameStatsHandler(_userReadRepository.Object, _gameReadRepository.Object);
+        _handler = new GetUserGameStatsHandler(
+            _userReadRepository.Object,
+            _userStatsReadRepository.Object,
+            _gameReadRepository.Object
+        );
+        _userStatsReadRepository
+            .Setup(x => x.FindByUserIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UserStatsDto.Empty);
 
         _gameReadRepository
             .Setup(x => x.GetActiveGameModesAsync(It.IsAny<CancellationToken>()))
@@ -74,6 +83,7 @@ public class GetUserGameStatsHandlerTests
     {
         var userId = Guid.NewGuid();
         var profile = CreateBaseProfile(userId, isPrivate: false);
+        UserStatsDto aggregateStats = new(12, 3, 2, 4, 6, new DateOnly(2026, 12, 1), 8, 5, 2, 1, 2, 3, 1);
         var mode = new GameMode("duel", "Duel", "Head to head", true, 2, 2, Guid.NewGuid());
         var game = new Game(mode.Id, Guid.NewGuid(), [Guid.NewGuid()], [userId, Guid.NewGuid()], 600);
         game.Start();
@@ -83,6 +93,9 @@ public class GetUserGameStatsHandlerTests
         _userReadRepository
             .Setup(x => x.FindProfileByUsernameAsync("alice", It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
+        _userStatsReadRepository
+            .Setup(x => x.FindByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(aggregateStats);
         _gameReadRepository
             .Setup(x => x.GetActiveGameModesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<GameMode>)[mode]);
@@ -96,5 +109,6 @@ public class GetUserGameStatsHandlerTests
         );
 
         Assert.Equal(1, result.Value.GameModeStats!.Single().GamesPlayed);
+        Assert.Equal(aggregateStats, result.Value.Stats);
     }
 }

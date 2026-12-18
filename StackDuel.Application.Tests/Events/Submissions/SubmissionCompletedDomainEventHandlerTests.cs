@@ -30,7 +30,14 @@ public class SubmissionCompletedDomainEventHandlerTests
     private Task Handle(Guid? gameId, SubmissionStatus status, SubmissionCompletionReason reason) =>
         _handler.Handle(
             new DomainEventNotification<SubmissionCompletedDomainEvent>(
-                new SubmissionCompletedDomainEvent(_userId, _submissionId, status, gameId, reason)
+                new SubmissionCompletedDomainEvent(
+                    _userId,
+                    _submissionId,
+                    status,
+                    gameId,
+                    reason,
+                    SubmissionType.Submit
+                )
             ),
             CancellationToken.None
         );

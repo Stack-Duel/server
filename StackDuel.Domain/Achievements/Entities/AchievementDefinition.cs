@@ -5,10 +5,6 @@ using StackDuel.Domain.SeedWork;
 
 namespace StackDuel.Domain.Achievements.Entities;
 
-/// <summary>
-/// A badge in the catalog. Admin-managed metadata, not an aggregate with a lifecycle of its
-/// own — earning one is represented separately by <see cref="UserAchievement"/>.
-/// </summary>
 public sealed class AchievementDefinition : Entity
 {
     private AchievementDefinition(
@@ -101,7 +97,6 @@ public sealed class AchievementDefinition : Entity
 
     public void SetSecret(bool isSecret) => IsSecret = isSecret;
 
-    /// <summary>Whether the given value of this definition's <see cref="CriteriaStat"/> satisfies it.</summary>
     public bool IsSatisfiedByThreshold(int currentStatValue) =>
         CriteriaType == AchievementCriteriaType.Threshold
         && CriteriaThreshold.HasValue
@@ -161,7 +156,6 @@ public sealed class AchievementDefinition : Entity
 
     public string IconKey { get; private set; } = null!;
 
-    /// <summary>Hidden from the catalog/profile until earned.</summary>
     public bool IsSecret { get; private set; }
 
     public bool IsActive { get; private set; }

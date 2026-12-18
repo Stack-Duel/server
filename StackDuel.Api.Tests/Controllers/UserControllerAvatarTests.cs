@@ -1,11 +1,12 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Application;
+using StackDuel.Application.Commands.Users.UploadUserAvatar;
 using StackDuel.Application.Images;
-using StackDuel.Application.Services.Users;
 
 namespace StackDuel.Api.Tests.Controllers;
 
@@ -14,66 +15,59 @@ public class UserControllerAvatarTests
     [Fact]
     public async Task UploadAvatar_WithoutAUser_IsUnauthorized()
     {
-        Mock<IUserService> service = new();
+        Mock<IMediator> mediator = new();
 
-        ActionResult<string> result = await Controller(service, new UserContext())
+        ActionResult<string> result = await Controller(mediator, new UserContext())
             .UploadAvatar(FileOf(1024, "selfie.png"), CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, ControllerAssert.StatusCodeOf(result));
-        service.VerifyNoOtherCalls();
+        mediator.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task UploadAvatar_WithNoFile_IsRejectedWithoutReachingTheService()
     {
-        Mock<IUserService> service = new();
+        Mock<IMediator> mediator = new();
 
-        ActionResult<string> result = await Controller(service).UploadAvatar(null, CancellationToken.None);
+        ActionResult<string> result = await Controller(mediator).UploadAvatar(null, CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status400BadRequest, ControllerAssert.StatusCodeOf(result));
-        service.VerifyNoOtherCalls();
+        mediator.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task UploadAvatar_WithAnEmptyFile_IsRejectedWithoutReachingTheService()
     {
-        Mock<IUserService> service = new();
+        Mock<IMediator> mediator = new();
 
-        ActionResult<string> result = await Controller(service)
+        ActionResult<string> result = await Controller(mediator)
             .UploadAvatar(FileOf(0, "selfie.png"), CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status400BadRequest, ControllerAssert.StatusCodeOf(result));
-        service.VerifyNoOtherCalls();
+        mediator.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task UploadAvatar_OverTheByteCap_IsRejectedWithoutReachingTheService()
     {
-        Mock<IUserService> service = new();
+        Mock<IMediator> mediator = new();
 
-        ActionResult<string> result = await Controller(service)
+        ActionResult<string> result = await Controller(mediator)
             .UploadAvatar(FileOf(AvatarImageLimits.MaxContentBytes + 1, "selfie.png"), CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status400BadRequest, ControllerAssert.StatusCodeOf(result));
-        service.VerifyNoOtherCalls();
+        mediator.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task UploadAvatar_AtTheByteCap_ReachesTheService()
     {
-        Mock<IUserService> service = new();
-        service
-            .Setup(x =>
-                x.UploadAvatarAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<byte[]>(),
-                    It.IsAny<string>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(Result<string>.Success("https://storage.example.com/a.png"));
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<UploadUserAvatarCommand>(), It.IsAny<CancellationToken>()))
+                        .ReturnsAsync(Result<string>.Success("https://storage.example.com/a.png"));
 
-        ActionResult<string> result = await Controller(service)
+        ActionResult<string> result = await Controller(mediator)
             .UploadAvatar(FileOf(64, "selfie.png"), CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf(result));
@@ -83,22 +77,15 @@ public class UserControllerAvatarTests
     [Fact]
     public async Task UploadAvatar_PassesTheFileNameThroughForExtensionChecking()
     {
-        Mock<IUserService> service = new();
-        service
-            .Setup(x =>
-                x.UploadAvatarAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<byte[]>(),
-                    It.IsAny<string>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(Result<string>.Success("https://storage.example.com/a.png"));
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<UploadUserAvatarCommand>(), It.IsAny<CancellationToken>()))
+                        .ReturnsAsync(Result<string>.Success("https://storage.example.com/a.png"));
 
-        await Controller(service).UploadAvatar(FileOf(32, "holiday.JPEG"), CancellationToken.None);
+        await Controller(mediator).UploadAvatar(FileOf(32, "holiday.JPEG"), CancellationToken.None);
 
-        service.Verify(
-            x => x.UploadAvatarAsync(It.IsAny<Guid>(), It.IsAny<byte[]>(), "holiday.JPEG", It.IsAny<CancellationToken>()),
+        mediator.Verify(
+            x => x.Send(It.IsAny<UploadUserAvatarCommand>(), It.IsAny<CancellationToken>()),
             Times.Once
         );
     }
@@ -107,27 +94,22 @@ public class UserControllerAvatarTests
     public async Task UploadAvatar_SendsTheFileContentsToTheService()
     {
         byte[] captured = [];
-        Mock<IUserService> service = new();
-        service
-            .Setup(x =>
-                x.UploadAvatarAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<byte[]>(),
-                    It.IsAny<string>(),
-                    It.IsAny<CancellationToken>()
-                )
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<UploadUserAvatarCommand>(), It.IsAny<CancellationToken>()))
+                        .Callback<IRequest<Result<string>>, CancellationToken>(
+                (command, _) => captured = ((UploadUserAvatarCommand)command).Content
             )
-            .Callback<Guid, byte[], string?, CancellationToken>((_, content, _, _) => captured = content)
             .ReturnsAsync(Result<string>.Success("https://storage.example.com/a.png"));
 
-        await Controller(service).UploadAvatar(FileOf(48, "selfie.png"), CancellationToken.None);
+        await Controller(mediator).UploadAvatar(FileOf(48, "selfie.png"), CancellationToken.None);
 
         Assert.Equal(48, captured.Length);
     }
 
-    private static UserController Controller(Mock<IUserService> service, UserContext? context = null) =>
+    private static UserController Controller(Mock<IMediator> mediator, UserContext? context = null) =>
         ControllerAssert.WithHttpContext(
-            new UserController(service.Object, context ?? ControllerAssert.AuthenticatedContext())
+            new UserController(mediator.Object, context ?? ControllerAssert.AuthenticatedContext())
         );
 
     private static IFormFile FileOf(long length, string fileName)

@@ -3,7 +3,7 @@ using StackDuel.Application.Pagination;
 
 namespace StackDuel.Application.Queries.Games.GetOpenGames;
 
-internal sealed record GetOpenGamesQuery(
+public sealed record GetOpenGamesQuery(
     string? GameModeKey,
     PaginationRequest PaginationRequest,
     Guid? RequestedByUserId

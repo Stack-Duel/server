@@ -1,14 +1,18 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
 using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.Feedback;
 using StackDuel.Application;
+using StackDuel.Application.Commands.Feedback.SubmitFeedback;
+using StackDuel.Application.Commands.Feedback.UpdateFeedbackStatus;
 using StackDuel.Application.Feedback.Dtos;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Feedback;
+using StackDuel.Application.Queries.Feedback.GetAdminFeedbackDetail;
+using StackDuel.Application.Queries.Feedback.GetAdminFeedbackPageable;
 using StackDuel.Domain.Authorization.Rbac;
 
 namespace StackDuel.Api.Controllers;
@@ -16,7 +20,7 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class FeedbackController(IFeedbackService feedbackService, UserContext userContext) : ControllerBase
+public sealed class FeedbackController(IMediator mediator, UserContext userContext) : ControllerBase
 {
     [HttpPost]
     [RequireUser]
@@ -36,8 +40,8 @@ public sealed class FeedbackController(IFeedbackService feedbackService, UserCon
         string? userAgent = Request.Headers.UserAgent.Count > 0 ? Request.Headers.UserAgent.ToString() : null;
 
         return this.ToActionResult(
-            await feedbackService.SubmitFeedbackAsync(
-                new SubmitFeedbackDto(
+            await mediator.Send(
+                new SubmitFeedbackCommand(
                     userContext.User.Id,
                     request.Type,
                     request.Message,
@@ -63,15 +67,17 @@ public sealed class FeedbackController(IFeedbackService feedbackService, UserCon
     )
     {
         return this.ToActionResult(
-            await feedbackService.GetAdminFeedbackPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                query.Type,
-                query.Status,
+            await mediator.Send(
+                new GetAdminFeedbackPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    query.Type,
+                    query.Status
+                ),
                 cancellationToken
             )
         );
@@ -88,7 +94,7 @@ public sealed class FeedbackController(IFeedbackService feedbackService, UserCon
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await feedbackService.GetAdminFeedbackDetailAsync(feedbackId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetAdminFeedbackDetailQuery(feedbackId), cancellationToken));
     }
 
     [HttpPatch("admin/{feedbackId:guid}/status")]
@@ -104,10 +110,8 @@ public sealed class FeedbackController(IFeedbackService feedbackService, UserCon
     )
     {
         return this.ToActionResult(
-            await feedbackService.UpdateFeedbackStatusAsync(
-                feedbackId,
-                request.Status,
-                request.AdminNote,
+            await mediator.Send(
+                new UpdateFeedbackStatusCommand(feedbackId, request.Status, request.AdminNote),
                 cancellationToken
             )
         );

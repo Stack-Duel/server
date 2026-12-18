@@ -44,7 +44,9 @@ public sealed class Submission : AggregateRoot
             ? SubmissionStatus.Accepted
             : SubmissionStatus.WrongAnswer;
 
-        AddDomainEvent(new SubmissionCompletedDomainEvent(UserId, Id, Status, GameId, SubmissionCompletionReason.Graded));
+        AddDomainEvent(
+            new SubmissionCompletedDomainEvent(UserId, Id, Status, GameId, SubmissionCompletionReason.Graded, Type)
+        );
     }
 
     /// <summary>
@@ -59,7 +61,9 @@ public sealed class Submission : AggregateRoot
 
         Status = SubmissionStatus.WrongAnswer;
 
-        AddDomainEvent(new SubmissionCompletedDomainEvent(UserId, Id, Status, GameId, SubmissionCompletionReason.ExecutionFailed));
+        AddDomainEvent(
+            new SubmissionCompletedDomainEvent(UserId, Id, Status, GameId, SubmissionCompletionReason.ExecutionFailed, Type)
+        );
     }
 
     public void StartRunning()

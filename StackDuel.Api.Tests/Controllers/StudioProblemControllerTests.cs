@@ -1,11 +1,26 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Api.Requests.Problem;
 using StackDuel.Application;
+using StackDuel.Application.Commands.Problems.AddProblemSetup;
+using StackDuel.Application.Commands.Problems.CancelProblemValidation;
+using StackDuel.Application.Commands.Problems.CreateDraftProblem;
+using StackDuel.Application.Commands.Problems.DeleteProblem;
+using StackDuel.Application.Commands.Problems.RemoveProblemSetup;
+using StackDuel.Application.Commands.Problems.SetProblemGenerationParameters;
+using StackDuel.Application.Commands.Problems.SetProblemSampleTestCases;
+using StackDuel.Application.Commands.Problems.SubmitProblemForValidation;
+using StackDuel.Application.Commands.Problems.UpdateProblem;
+using StackDuel.Application.Commands.Problems.UpsertProblemSetupReferenceSolution;
 using StackDuel.Application.Problems.Dtos;
+using StackDuel.Application.Queries.StudioProblems.GetInitialStudioProblemSetups;
+using StackDuel.Application.Queries.StudioProblems.GetStudioProblemById;
+using StackDuel.Application.Queries.StudioProblems.GetStudioProblemDeletionImpact;
+using StackDuel.Application.Queries.StudioProblems.GetStudioProblemSetups;
 using StackDuel.Application.StudioProblems.Dtos;
 using StackDuel.Application.Tracks.Dtos;
 using StackDuel.Domain.Problems.Enums;
@@ -14,10 +29,10 @@ namespace StackDuel.Api.Tests.Controllers;
 
 public class StudioProblemControllerTests
 {
-    private readonly Mock<IStudioProblemService> _service = new();
+    private readonly Mock<IMediator> _mediator = new();
 
     private StudioProblemController ControllerFor(UserContext userContext) =>
-        ControllerAssert.WithHttpContext(new StudioProblemController(_service.Object, userContext));
+        ControllerAssert.WithHttpContext(new StudioProblemController(_mediator.Object, userContext));
 
     private static StudioProblemDetailsDto DetailsFor(Guid problemId) =>
         new(
@@ -63,8 +78,8 @@ public class StudioProblemControllerTests
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
         StudioProblemDetailsDto details = DetailsFor(problemId);
-        _service
-            .Setup(x => x.GetStudioProblemByIdAsync(problemId, userId, It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.Is<GetStudioProblemByIdQuery>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<StudioProblemDetailsDto>.Success(details));
 
         ActionResult<StudioProblemDetailsDto> result = await ControllerFor(
@@ -81,20 +96,20 @@ public class StudioProblemControllerTests
         using CancellationTokenSource cts = new();
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
-        _service
-            .Setup(x => x.GetStudioProblemByIdAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetStudioProblemByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<StudioProblemDetailsDto>.Success(DetailsFor(problemId)));
 
         await ControllerFor(ControllerAssert.AuthenticatedContext(userId)).GetByIdAsync(problemId, cts.Token);
 
-        _service.Verify(x => x.GetStudioProblemByIdAsync(problemId, userId, cts.Token), Times.Once);
+        _mediator.Verify(x => x.Send(It.Is<GetStudioProblemByIdQuery>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), cts.Token), Times.Once);
     }
 
     [Fact]
     public async Task GetByIdAsync_ServiceNotFound_IsSurfacedAsAnErrorStatus()
     {
-        _service
-            .Setup(x => x.GetStudioProblemByIdAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetStudioProblemByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<StudioProblemDetailsDto>.NotFound());
 
         ActionResult<StudioProblemDetailsDto> result = await ControllerFor(
@@ -108,8 +123,8 @@ public class StudioProblemControllerTests
     public async Task GetInitialStudioProblemAsync_ReturnsTheServicesSetup()
     {
         var setup = new InitialStudioProblemSetupDto([new TrackDto(Guid.NewGuid(), "sql", "SQL", true, [])]);
-        _service
-            .Setup(x => x.GetInitialStudioProblemSetupAsync(It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetInitialStudioProblemSetupsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<InitialStudioProblemSetupDto>.Success(setup));
 
         ActionResult<InitialStudioProblemSetupDto> result = await ControllerFor(
@@ -124,13 +139,13 @@ public class StudioProblemControllerTests
     public async Task GetInitialStudioProblemAsync_PassesTheCancellationTokenThrough()
     {
         using CancellationTokenSource cts = new();
-        _service
-            .Setup(x => x.GetInitialStudioProblemSetupAsync(It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<GetInitialStudioProblemSetupsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<InitialStudioProblemSetupDto>.Success(new InitialStudioProblemSetupDto([])));
 
         await ControllerFor(ControllerAssert.AuthenticatedContext()).GetInitialStudioProblemAsync(cts.Token);
 
-        _service.Verify(x => x.GetInitialStudioProblemSetupAsync(cts.Token), Times.Once);
+        _mediator.Verify(x => x.Send(It.IsAny<GetInitialStudioProblemSetupsQuery>(), cts.Token), Times.Once);
     }
 
     [Fact]
@@ -139,8 +154,8 @@ public class StudioProblemControllerTests
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
         IEnumerable<StudioProblemDetailsSetupDto> setups = [SetupDto()];
-        _service
-            .Setup(x => x.GetStudioProblemDetailSetupsAsync(problemId, userId, It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.Is<GetStudioProblemSetupsQuery>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<StudioProblemDetailsSetupDto>>.Success(setups));
 
         ActionResult<IEnumerable<StudioProblemDetailsSetupDto>> result = await ControllerFor(
@@ -157,31 +172,23 @@ public class StudioProblemControllerTests
         using CancellationTokenSource cts = new();
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
-        _service
+        _mediator
             .Setup(x =>
-                x.GetStudioProblemDetailSetupsAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<GetStudioProblemSetupsQuery>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result<IEnumerable<StudioProblemDetailsSetupDto>>.Success([]));
 
         await ControllerFor(ControllerAssert.AuthenticatedContext(userId)).GetSetupsAsync(problemId, cts.Token);
 
-        _service.Verify(x => x.GetStudioProblemDetailSetupsAsync(problemId, userId, cts.Token), Times.Once);
+        _mediator.Verify(x => x.Send(It.Is<GetStudioProblemSetupsQuery>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), cts.Token), Times.Once);
     }
 
     [Fact]
     public async Task GetSetupsAsync_ServiceNotFound_IsSurfacedAsAnErrorStatus()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.GetStudioProblemDetailSetupsAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<GetStudioProblemSetupsQuery>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result<IEnumerable<StudioProblemDetailsSetupDto>>.NotFound());
 
@@ -196,8 +203,8 @@ public class StudioProblemControllerTests
     public async Task CreateAsync_ReturnsTheCreatedProblemId()
     {
         Guid createdId = Guid.NewGuid();
-        _service
-            .Setup(x => x.CreateStudioProblemAsync(It.IsAny<CreateDraftProblemInput>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<CreateDraftProblemCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Success(createdId));
 
         ActionResult<Guid> result = await ControllerFor(ControllerAssert.AuthenticatedContext()).CreateAsync(
@@ -215,26 +222,15 @@ public class StudioProblemControllerTests
         using CancellationTokenSource cts = new();
         Guid trackId = Guid.NewGuid();
         CreateDraftProblemRequest request = DraftRequest(trackId);
-        _service
-            .Setup(x => x.CreateStudioProblemAsync(It.IsAny<CreateDraftProblemInput>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<CreateDraftProblemCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Success(Guid.NewGuid()));
 
         await ControllerFor(ControllerAssert.AuthenticatedContext()).CreateAsync(request, cts.Token);
 
-        _service.Verify(
+        _mediator.Verify(
             x =>
-                x.CreateStudioProblemAsync(
-                    It.Is<CreateDraftProblemInput>(input =>
-                        input.Title == request.Title
-                        && input.Question == request.Question
-                        && input.Tags.SequenceEqual(request.Tags)
-                        && input.Difficulty == request.Difficulty
-                        && input.TimeLimitMs == request.TimeLimitMs
-                        && input.MemoryLimitMb == request.MemoryLimitMb
-                        && input.TrackId == trackId
-                    ),
-                    cts.Token
-                ),
+                x.Send(It.Is<CreateDraftProblemCommand>(c => c.Input.Title == request.Title && c.Input.Question == request.Question && c.Input.Tags.SequenceEqual(request.Tags) && c.Input.Difficulty == request.Difficulty && c.Input.TimeLimitMs == request.TimeLimitMs && c.Input.MemoryLimitMb == request.MemoryLimitMb && c.Input.TrackId == trackId), cts.Token),
             Times.Once
         );
     }
@@ -242,8 +238,8 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task CreateAsync_ServiceInvalid_IsSurfacedAsAnErrorStatus()
     {
-        _service
-            .Setup(x => x.CreateStudioProblemAsync(It.IsAny<CreateDraftProblemInput>(), It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.IsAny<CreateDraftProblemCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Invalid(new ValidationError { Identifier = "Title", ErrorMessage = "Required" }));
 
         ActionResult<Guid> result = await ControllerFor(ControllerAssert.AuthenticatedContext()).CreateAsync(
@@ -271,13 +267,9 @@ public class StudioProblemControllerTests
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
         UpdateStudioProblemMetadataRequest request = MetadataRequest();
-        _service
+        _mediator
             .Setup(x =>
-                x.UpdateStudioProblemMetadataAsync(
-                    It.IsAny<UpdateStudioProblemMetadataInput>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<UpdateProblemCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.Success());
 
@@ -287,20 +279,9 @@ public class StudioProblemControllerTests
             cts.Token
         );
 
-        _service.Verify(
+        _mediator.Verify(
             x =>
-                x.UpdateStudioProblemMetadataAsync(
-                    It.Is<UpdateStudioProblemMetadataInput>(input =>
-                        input.ProblemId == problemId
-                        && input.Title == request.Title
-                        && input.Question == request.Question
-                        && input.Difficulty == request.Difficulty
-                        && input.TimeLimitMs == request.TimeLimitMs
-                        && input.MemoryLimitMb == request.MemoryLimitMb
-                    ),
-                    userId,
-                    cts.Token
-                ),
+                x.Send(It.Is<UpdateProblemCommand>(c => c.ProblemId == problemId && c.Title == request.Title && c.Question == request.Question && c.Difficulty == request.Difficulty && c.TimeLimitMs == request.TimeLimitMs && c.MemoryLimitMb == request.MemoryLimitMb && c.RequestedByUserId == userId), cts.Token),
             Times.Once
         );
     }
@@ -308,13 +289,9 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task UpdateMetadataAsync_ServiceNotFound_IsSurfacedAsAnErrorStatus()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.UpdateStudioProblemMetadataAsync(
-                    It.IsAny<UpdateStudioProblemMetadataInput>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<UpdateProblemCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.NotFound());
 
@@ -334,14 +311,9 @@ public class StudioProblemControllerTests
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
         Guid languageVersionId = Guid.NewGuid();
-        _service
+        _mediator
             .Setup(x =>
-                x.AddStudioProblemSetupAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<AddProblemSetupCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result<Guid>.Success(Guid.NewGuid()));
 
@@ -351,8 +323,8 @@ public class StudioProblemControllerTests
             cts.Token
         );
 
-        _service.Verify(
-            x => x.AddStudioProblemSetupAsync(problemId, languageVersionId, userId, cts.Token),
+        _mediator.Verify(
+            x => x.Send(It.Is<AddProblemSetupCommand>(c => c.ProblemId == problemId && c.LanguageVersionId == languageVersionId && c.RequestedByUserId == userId), cts.Token),
             Times.Once
         );
     }
@@ -369,13 +341,9 @@ public class StudioProblemControllerTests
             FunctionName: "solve",
             ReferenceSolution: "def solve(): return 1"
         );
-        _service
+        _mediator
             .Setup(x =>
-                x.UpsertStudioProblemSetupSolutionAsync(
-                    It.IsAny<UpsertStudioProblemSetupSolutionInput>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<UpsertProblemSetupReferenceSolutionCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result<Guid>.Success(Guid.NewGuid()));
 
@@ -385,19 +353,9 @@ public class StudioProblemControllerTests
             cts.Token
         );
 
-        _service.Verify(
+        _mediator.Verify(
             x =>
-                x.UpsertStudioProblemSetupSolutionAsync(
-                    It.Is<UpsertStudioProblemSetupSolutionInput>(input =>
-                        input.ProblemId == problemId
-                        && input.LanguageVersionId == request.LanguageVersionId
-                        && input.StarterCode == request.StarterCode
-                        && input.FunctionName == request.FunctionName
-                        && input.ReferenceSolution == request.ReferenceSolution
-                    ),
-                    userId,
-                    cts.Token
-                ),
+                x.Send(It.Is<UpsertProblemSetupReferenceSolutionCommand>(c => c.ProblemId == problemId && c.LanguageVersionId == request.LanguageVersionId && c.InitialCode == request.StarterCode && c.FunctionName == request.FunctionName && c.ReferenceSolutionCode == request.ReferenceSolution && c.RequestedByUserId == userId), cts.Token),
             Times.Once
         );
     }
@@ -414,13 +372,9 @@ public class StudioProblemControllerTests
             TargetCaseCount: 20,
             Seed: 12345
         );
-        _service
+        _mediator
             .Setup(x =>
-                x.SetStudioProblemGenerationParametersAsync(
-                    It.IsAny<SetStudioProblemGenerationParametersInput>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<SetProblemGenerationParametersCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.Success());
 
@@ -430,20 +384,9 @@ public class StudioProblemControllerTests
             cts.Token
         );
 
-        _service.Verify(
+        _mediator.Verify(
             x =>
-                x.SetStudioProblemGenerationParametersAsync(
-                    It.Is<SetStudioProblemGenerationParametersInput>(input =>
-                        input.ProblemId == problemId
-                        && input.OutputValueType == "integer"
-                        && input.TargetCaseCount == 20
-                        && input.Seed == 12345
-                        && input.Parameters.Count == 1
-                        && input.Parameters[0].Name == "nums"
-                    ),
-                    userId,
-                    cts.Token
-                ),
+                x.Send(It.Is<SetProblemGenerationParametersCommand>(c => c.ProblemId == problemId && c.OutputValueType == "integer" && c.TargetCaseCount == 20 && c.Seed == 12345 && c.Parameters.Count == 1 && c.Parameters[0].Name == "nums" && c.RequestedByUserId == userId), cts.Token),
             Times.Once
         );
     }
@@ -473,17 +416,11 @@ public class StudioProblemControllerTests
             ]
         );
 
-        SetStudioProblemSampleTestCasesInput? captured = null;
-        _service
-            .Setup(x =>
-                x.SetStudioProblemSampleTestCasesAsync(
-                    It.IsAny<SetStudioProblemSampleTestCasesInput>(),
-                    userId,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback(
-                (SetStudioProblemSampleTestCasesInput input, Guid _, CancellationToken _) => captured = input
+        SetProblemSampleTestCasesCommand? captured = null;
+        _mediator
+            .Setup(x => x.Send(It.IsAny<SetProblemSampleTestCasesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<Result>, CancellationToken>(
+                (command, _) => captured = (SetProblemSampleTestCasesCommand)command
             )
             .ReturnsAsync(Result.Success());
 
@@ -493,6 +430,7 @@ public class StudioProblemControllerTests
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf(result));
         Assert.NotNull(captured);
         Assert.Equal(problemId, captured.ProblemId);
+        Assert.Equal(userId, captured.RequestedByUserId);
         Assert.Equal(2, captured.TestCases.Count);
         Assert.Equal("two positives", captured.TestCases[0].Name);
         Assert.Equal(["[1,2]", "3"], captured.TestCases[0].Inputs.Select(input => input.Value));
@@ -505,17 +443,11 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task SetSampleTestCasesAsync_SendsAnEmptyListWhenTheRequestCarriesNoCases()
     {
-        SetStudioProblemSampleTestCasesInput? captured = null;
-        _service
-            .Setup(x =>
-                x.SetStudioProblemSampleTestCasesAsync(
-                    It.IsAny<SetStudioProblemSampleTestCasesInput>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback(
-                (SetStudioProblemSampleTestCasesInput input, Guid _, CancellationToken _) => captured = input
+        SetProblemSampleTestCasesCommand? captured = null;
+        _mediator
+            .Setup(x => x.Send(It.IsAny<SetProblemSampleTestCasesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<Result>, CancellationToken>(
+                (command, _) => captured = (SetProblemSampleTestCasesCommand)command
             )
             .ReturnsAsync(Result.Success());
 
@@ -533,13 +465,9 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task SetSampleTestCasesAsync_SurfacesAValidationFailure()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.SetStudioProblemSampleTestCasesAsync(
-                    It.IsAny<SetStudioProblemSampleTestCasesInput>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<SetProblemSampleTestCasesCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.Invalid(new ValidationError("TestCases", "Add at least one language setup.")));
 
@@ -558,16 +486,16 @@ public class StudioProblemControllerTests
     {
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
-        _service
-            .Setup(x => x.SubmitStudioProblemForValidationAsync(problemId, userId, It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.Is<SubmitProblemForValidationCommand>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
         ActionResult result = await ControllerFor(ControllerAssert.AuthenticatedContext(userId))
             .SubmitForValidationAsync(problemId, CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf(result));
-        _service.Verify(
-            x => x.SubmitStudioProblemForValidationAsync(problemId, userId, It.IsAny<CancellationToken>()),
+        _mediator.Verify(
+            x => x.Send(It.Is<SubmitProblemForValidationCommand>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()),
             Times.Once
         );
     }
@@ -575,13 +503,9 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task SubmitForValidationAsync_SurfacesARejectedSubmission()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.SubmitStudioProblemForValidationAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<SubmitProblemForValidationCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.Invalid(new ValidationError("Status", "Already published.")));
 
@@ -596,16 +520,16 @@ public class StudioProblemControllerTests
     {
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
-        _service
-            .Setup(x => x.CancelStudioProblemValidationAsync(problemId, userId, It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.Is<CancelProblemValidationCommand>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
         ActionResult result = await ControllerFor(ControllerAssert.AuthenticatedContext(userId))
             .CancelValidationAsync(problemId, CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf(result));
-        _service.Verify(
-            x => x.CancelStudioProblemValidationAsync(problemId, userId, It.IsAny<CancellationToken>()),
+        _mediator.Verify(
+            x => x.Send(It.Is<CancelProblemValidationCommand>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()),
             Times.Once
         );
     }
@@ -613,13 +537,9 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task CancelValidationAsync_SurfacesAProblemThatIsNotValidating()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.CancelStudioProblemValidationAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<CancelProblemValidationCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.Invalid(new ValidationError("Status", "Nothing to cancel.")));
 
@@ -642,8 +562,8 @@ public class StudioProblemControllerTests
             CampaignUnitCount: 0,
             PoolCount: 1
         );
-        _service
-            .Setup(x => x.GetStudioProblemDeletionImpactAsync(problemId, userId, It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.Is<GetStudioProblemDeletionImpactQuery>(c => c.ProblemId == problemId && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ProblemDeletionImpactDto>.Success(impact));
 
         ActionResult<ProblemDeletionImpactDto> result = await ControllerFor(
@@ -657,13 +577,9 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task GetStudioProblemDeletionImpactAsync_SurfacesAMissingProblem()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.GetStudioProblemDeletionImpactAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<GetStudioProblemDeletionImpactQuery>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result<ProblemDeletionImpactDto>.NotFound());
 
@@ -679,8 +595,8 @@ public class StudioProblemControllerTests
     {
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
-        _service
-            .Setup(x => x.DeleteStudioProblemAsync(problemId, "Count Vowels", userId, It.IsAny<CancellationToken>()))
+        _mediator
+            .Setup(x => x.Send(It.Is<DeleteProblemCommand>(c => c.ProblemId == problemId && c.ConfirmationTitle == "Count Vowels" && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
         IActionResult result = await ControllerFor(ControllerAssert.AuthenticatedContext(userId))
@@ -691,8 +607,8 @@ public class StudioProblemControllerTests
             );
 
         Assert.Equal(StatusCodes.Status200OK, ControllerAssert.StatusCodeOf((ActionResult)result));
-        _service.Verify(
-            x => x.DeleteStudioProblemAsync(problemId, "Count Vowels", userId, It.IsAny<CancellationToken>()),
+        _mediator.Verify(
+            x => x.Send(It.Is<DeleteProblemCommand>(c => c.ProblemId == problemId && c.ConfirmationTitle == "Count Vowels" && c.RequestedByUserId == userId), It.IsAny<CancellationToken>()),
             Times.Once
         );
     }
@@ -700,14 +616,9 @@ public class StudioProblemControllerTests
     [Fact]
     public async Task DeleteStudioProblemAsync_SurfacesAMismatchedTitle()
     {
-        _service
+        _mediator
             .Setup(x =>
-                x.DeleteStudioProblemAsync(
-                    It.IsAny<Guid>(),
-                    It.IsAny<string>(),
-                    It.IsAny<Guid>(),
-                    It.IsAny<CancellationToken>()
-                )
+                x.Send(It.IsAny<DeleteProblemCommand>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(Result.Invalid(new ValidationError("ConfirmationTitle", "Titles do not match.")));
 

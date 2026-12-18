@@ -1,6 +1,6 @@
 namespace StackDuel.Application.Commands.Games.SubmitGameProblem;
 
-internal sealed record SubmitGameProblemCommand(
+public sealed record SubmitGameProblemCommand(
     Guid GameId,
     Guid ProblemId,
     Guid ProblemSetupId,

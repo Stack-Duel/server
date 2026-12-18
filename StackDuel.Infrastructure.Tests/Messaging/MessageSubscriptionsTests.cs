@@ -11,7 +11,11 @@ public class MessageSubscriptionsTests
         [
             .. typeof(IMessage)
                 .Assembly.GetTypes()
-                .Where(type => type is { IsAbstract: false, IsInterface: false } && typeof(IMessage).IsAssignableFrom(type))
+                .Where(type =>
+                    type is { IsAbstract: false, IsInterface: false }
+                    && typeof(IMessage).IsAssignableFrom(type)
+                    && !typeof(IOutboundMessage).IsAssignableFrom(type)
+                )
                 .OrderBy(type => type.Name),
         ];
 
@@ -26,6 +30,16 @@ public class MessageSubscriptionsTests
         ];
 
         Assert.Empty(unsubscribed);
+    }
+
+    [Fact]
+    public void OutboxEventMessage_IsSubscribedForAchievementProcessing()
+    {
+        MessageSubscription subscription = MessageSubscriptions.All.Single(item =>
+            item.MessageType == typeof(OutboxEventMessage)
+        );
+
+        Assert.Equal(OutboxEventMessage.QueueName, subscription.QueueName);
     }
 
     [Fact]

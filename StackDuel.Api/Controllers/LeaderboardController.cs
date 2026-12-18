@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
@@ -9,14 +10,15 @@ using StackDuel.Api.Requests.Leaderboard;
 using StackDuel.Application;
 using StackDuel.Application.Leaderboards.Dtos;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Leaderboards;
+using StackDuel.Application.Queries.Leaderboards.GetLeaderboard;
+using StackDuel.Application.Queries.Leaderboards.GetMyLeaderboardEntry;
 
 namespace StackDuel.Api.Controllers;
 
 [ApiController]
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class LeaderboardController(ILeaderboardService leaderboardService, UserContext userContext)
+public sealed class LeaderboardController(IMediator mediator, UserContext userContext)
     : ControllerBase
 {
     [HttpGet]
@@ -29,11 +31,13 @@ public sealed class LeaderboardController(ILeaderboardService leaderboardService
     )
     {
         return this.ToActionResult(
-            await leaderboardService.GetLeaderboardAsync(
-                query.GameModeKey,
-                query.TimeLimitInSeconds,
-                new PaginationRequest { Page = query.Page, Size = query.Size },
-                userContext.User?.Id,
+            await mediator.Send(
+                new GetLeaderboardQuery(
+                    query.GameModeKey,
+                    query.TimeLimitInSeconds,
+                    new PaginationRequest { Page = query.Page, Size = query.Size },
+                    userContext.User?.Id
+                ),
                 cancellationToken
             )
         );
@@ -54,10 +58,8 @@ public sealed class LeaderboardController(ILeaderboardService leaderboardService
             return this.ToActionResult(Result<MyLeaderboardEntryDto>.Unauthorized());
 
         return this.ToActionResult(
-            await leaderboardService.GetMyEntryAsync(
-                query.GameModeKey,
-                query.TimeLimitInSeconds,
-                userContext.User.Id,
+            await mediator.Send(
+                new GetMyLeaderboardEntryQuery(query.GameModeKey, query.TimeLimitInSeconds, userContext.User.Id),
                 cancellationToken
             )
         );

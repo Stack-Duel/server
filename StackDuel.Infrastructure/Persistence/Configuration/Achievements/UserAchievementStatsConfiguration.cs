@@ -10,7 +10,7 @@ internal sealed class UserAchievementStatsConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<UserAchievementStats> builder)
     {
-        builder.ToTable("user_achievement_stats");
+        builder.ToTable("user_stats");
 
         builder.HasKey(s => s.Id);
 
@@ -72,7 +72,7 @@ internal sealed class UserAchievementStatsConfiguration : IEntityTypeConfigurati
         builder
             .HasMany(s => s.Languages)
             .WithOne()
-            .HasForeignKey("user_achievement_stats_id")
+            .HasForeignKey("user_stats_id")
             .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
@@ -84,13 +84,13 @@ internal sealed class UserAchievementStatLanguageConfiguration : IEntityTypeConf
 {
     public void Configure(EntityTypeBuilder<UserAchievementStatLanguage> builder)
     {
-        builder.ToTable("user_achievement_stat_languages");
+        builder.ToTable("user_stat_languages");
 
         builder.HasKey(l => l.Id);
 
         builder.Property(l => l.Id).HasColumnName("id");
 
-        builder.Property<Guid>("user_achievement_stats_id").HasColumnName("user_achievement_stats_id").IsRequired();
+        builder.Property<Guid>("user_stats_id").HasColumnName("user_stats_id").IsRequired();
 
         builder.Property(l => l.LanguageId).HasColumnName("language_id").IsRequired();
 
@@ -101,6 +101,6 @@ internal sealed class UserAchievementStatLanguageConfiguration : IEntityTypeConf
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex("user_achievement_stats_id", nameof(UserAchievementStatLanguage.LanguageId)).IsUnique();
+        builder.HasIndex("user_stats_id", nameof(UserAchievementStatLanguage.LanguageId)).IsUnique();
     }
 }
