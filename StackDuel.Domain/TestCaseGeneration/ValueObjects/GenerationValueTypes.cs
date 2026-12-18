@@ -8,6 +8,7 @@ public static class GenerationValueTypes
     public const string String = "string";
     public const string IntegerArray = "integer_array";
     public const string LinkedList = "linked_list";
+    public const string BinarySearchTree = "binary_search_tree";
 
     public const int MaxLength = 1000;
     public const int MaxCharsetLength = 200;
@@ -21,6 +22,7 @@ public static class GenerationValueTypes
         String,
         IntegerArray,
         LinkedList,
+        BinarySearchTree,
     };
 
     public static bool IsSupported(string? valueType) =>

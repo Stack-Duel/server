@@ -174,4 +174,56 @@ public class BogusTestCaseGeneratorServiceTests
         Assert.Equal(3, values.Length);
         Assert.Equal(values.OrderBy(v => v), values);
     }
+
+    [Fact]
+    public void ABinarySearchTreeDrawsDistinctValuesWithoutBeingAsked()
+    {
+        TestCaseGenerationSpec spec = new(
+            Guid.NewGuid(),
+            [
+                new GenerationParameterSpec(
+                    "nodes",
+                    GenerationValueTypes.BinarySearchTree,
+                    [new RangeConstraint(1, 12), new LengthConstraint(10, 10)]
+                ),
+            ],
+            GenerationValueTypes.BinarySearchTree,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+
+        GeneratedValue value = new BogusTestCaseGeneratorService().GenerateInputs(spec, 0).Single();
+        int[] values = JsonSerializer.Deserialize<int[]>(value.Value) ?? [];
+
+        Assert.Equal(GenerationValueTypes.BinarySearchTree, value.ValueType);
+        Assert.Equal(values.Length, values.Distinct().Count());
+    }
+
+    [Fact]
+    public void AnIntegerArrayStillAllowsDuplicatesUnlessDistinctIsAsked()
+    {
+        TestCaseGenerationSpec spec = new(
+            Guid.NewGuid(),
+            [
+                new GenerationParameterSpec(
+                    "numbers",
+                    GenerationValueTypes.IntegerArray,
+                    [new RangeConstraint(1, 2), new LengthConstraint(12, 12)]
+                ),
+            ],
+            GenerationValueTypes.Integer,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+
+        int[] values =
+            JsonSerializer.Deserialize<int[]>(
+                new BogusTestCaseGeneratorService().GenerateInputs(spec, 0).Single().Value
+            ) ?? [];
+
+        Assert.Equal(12, values.Length);
+        Assert.True(values.Distinct().Count() < values.Length);
+    }
 }

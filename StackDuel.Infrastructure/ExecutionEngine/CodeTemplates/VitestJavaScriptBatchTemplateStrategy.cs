@@ -71,29 +71,72 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
                 }
             }
 
-            function __toLinkedList(values) {
-                let head = null;
-                for (let i = values.length - 1; i >= 0; i--) {
-                    head = { value: values[i], next: head };
+            function __insertIntoSearchTree(node, value) {
+                if (node === null || node === undefined) {
+                    return { value, left: null, right: null };
                 }
-                return head;
+                if (value < node.value) {
+                    node.left = __insertIntoSearchTree(node.left, value);
+                } else if (value > node.value) {
+                    node.right = __insertIntoSearchTree(node.right, value);
+                }
+                return node;
             }
 
-            function __fromLinkedList(node) {
-                const values = [];
-                const seen = new Set();
-                let current = node;
-                while (current !== null && current !== undefined) {
-                    if (seen.has(current)) break;
-                    seen.add(current);
-                    values.push(current.value);
-                    current = current.next;
-                }
-                return values;
-            }
+            const __structures = {
+                linked_list: {
+                    build(values) {
+                        let head = null;
+                        for (let i = values.length - 1; i >= 0; i--) {
+                            head = { value: values[i], next: head };
+                        }
+                        return head;
+                    },
+                    read(head) {
+                        const values = [];
+                        const seen = new Set();
+                        let current = head;
+                        while (current !== null && current !== undefined) {
+                            if (seen.has(current)) break;
+                            seen.add(current);
+                            values.push(current.value);
+                            current = current.next;
+                        }
+                        return values;
+                    },
+                },
+                binary_search_tree: {
+                    build(values) {
+                        let root = null;
+                        for (const value of values) {
+                            root = __insertIntoSearchTree(root, value);
+                        }
+                        return root;
+                    },
+                    read(root) {
+                        const values = [];
+                        const seen = new Set();
+                        const walk = (node) => {
+                            if (node === null || node === undefined || seen.has(node)) return;
+                            seen.add(node);
+                            walk(node.left);
+                            values.push(node.value);
+                            walk(node.right);
+                        };
+                        walk(root);
+                        return values;
+                    },
+                },
+            };
 
             function __materialize(value, valueType) {
-                return valueType === "linked_list" && Array.isArray(value) ? __toLinkedList(value) : value;
+                const structure = __structures[valueType];
+                return structure && Array.isArray(value) ? structure.build(value) : value;
+            }
+
+            function __dematerialize(value, valueType) {
+                const structure = __structures[valueType];
+                return structure ? structure.read(value) : value;
             }
 
             describe("generated", () => {
@@ -101,7 +144,7 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
                     it(c.id, { timeout: {{perCaseTimeoutMs}} }, () => {
                         const args = c.args.map((arg, index) => __materialize(arg, c.argTypes[index]));
                         const raw = {{functionName}}(...args);
-                        const result = c.outputType === "linked_list" ? __fromLinkedList(raw) : raw;
+                        const result = __dematerialize(raw, c.outputType);
                         const actual = typeof result === "string" ? result : JSON.stringify(result);
                         __outputs[c.id] = actual;
 

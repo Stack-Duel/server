@@ -349,8 +349,8 @@ public class VitestJavaScriptBatchTemplateStrategyTests
 
         Assert.Contains("\"argTypes\":[\"linked_list\"]", rendered, StringComparison.Ordinal);
         Assert.Contains("\"outputType\":\"linked_list\"", rendered, StringComparison.Ordinal);
-        Assert.Contains("function __toLinkedList(values)", rendered, StringComparison.Ordinal);
-        Assert.Contains("function __fromLinkedList(node)", rendered, StringComparison.Ordinal);
+        Assert.Contains("linked_list: {", rendered, StringComparison.Ordinal);
+        Assert.Contains("binary_search_tree: {", rendered, StringComparison.Ordinal);
     }
 
     [Fact]
