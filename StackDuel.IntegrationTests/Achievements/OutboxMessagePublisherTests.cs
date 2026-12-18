@@ -226,6 +226,132 @@ public sealed class OutboxMessagePublisherTests : ApiIntegrationTestBase
         Assert.NotEqual(Guid.Empty, second.Id);
     }
 
+    [Fact]
+    public async Task PublishAvailableAsync_PublishingFails_ReleasesTheBatchForRetryAndRecordsTheError()
+    {
+        Guid userId = await CreateUserAsync();
+        Guid eventTypeId = Guid.NewGuid();
+        await SeedBugReportedEventTypeAsync(eventTypeId);
+        await AddBugReportAsync(userId, "publish failure test");
+
+        ThrowingMessagePublisher publisher = new(new InvalidOperationException("broker is unreachable"));
+        InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => PublishWithAsync(publisher)
+        );
+
+        Assert.Equal("broker is unreachable", thrown.Message);
+        OutboxRow row = await ReadSingleOutboxRowAsync(eventTypeId);
+        Assert.Null(row.PublishedAt);
+        Assert.Null(row.LockedBy);
+        Assert.Null(row.LockedUntil);
+        Assert.Equal("broker is unreachable", row.LastError);
+        Assert.True(row.AvailableAt > DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task PublishAvailableAsync_TheFailureMessageIsLongerThanTheColumn_StoresATruncatedError()
+    {
+        Guid userId = await CreateUserAsync();
+        Guid eventTypeId = Guid.NewGuid();
+        await SeedBugReportedEventTypeAsync(eventTypeId);
+        await AddBugReportAsync(userId, "long error test");
+
+        string hugeMessage = new('x', 5000);
+        ThrowingMessagePublisher publisher = new(new InvalidOperationException(hugeMessage));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => PublishWithAsync(publisher));
+
+        OutboxRow row = await ReadSingleOutboxRowAsync(eventTypeId);
+        Assert.Equal(4000, row.LastError?.Length);
+    }
+
+    [Fact]
+    public async Task PublishAvailableAsync_AlreadyCancelled_ClaimsNothingAndThrows()
+    {
+        Guid userId = await CreateUserAsync();
+        Guid eventTypeId = Guid.NewGuid();
+        await SeedBugReportedEventTypeAsync(eventTypeId);
+        await AddBugReportAsync(userId, "cancelled before claiming");
+
+        RecordingMessagePublisher publisher = new();
+        using CancellationTokenSource cancellation = new();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => PublishWithAsync(publisher, cancellation.Token)
+        );
+
+        Assert.Empty(publisher.Messages);
+        OutboxRow row = await ReadSingleOutboxRowAsync(eventTypeId);
+        Assert.Null(row.PublishedAt);
+        Assert.Null(row.LockedBy);
+    }
+
+    private async Task PublishWithAsync(IMessagePublisher publisher, CancellationToken cancellationToken = default)
+    {
+        using IServiceScope scope = _environment.Factory.Services.CreateScope();
+        OutboxMessagePublisherService service = new(
+            scope.ServiceProvider.GetRequiredService<StackDuelDbContext>(),
+            scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>(),
+            publisher,
+            scope.ServiceProvider.GetRequiredService<ILogger<OutboxMessagePublisherService>>()
+        );
+
+        await service.PublishAvailableAsync(cancellationToken);
+    }
+
+    private sealed record OutboxRow(
+        DateTime? PublishedAt,
+        string? LockedBy,
+        DateTime? LockedUntil,
+        DateTime AvailableAt,
+        string? LastError
+    );
+
+    private async Task<OutboxRow> ReadSingleOutboxRowAsync(Guid eventTypeId)
+    {
+        await using NpgsqlConnection connection = new(_environment.ConnectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT published_at, locked_by, locked_until, available_at, last_error
+            FROM public.outbox_messages
+            WHERE event_type_id = @eventTypeId
+            """;
+        command.Parameters.AddWithValue("eventTypeId", eventTypeId);
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        OutboxRow row = new(
+            await reader.IsDBNullAsync(0) ? null : reader.GetDateTime(0),
+            await reader.IsDBNullAsync(1) ? null : reader.GetString(1),
+            await reader.IsDBNullAsync(2) ? null : reader.GetDateTime(2),
+            reader.GetDateTime(3),
+            await reader.IsDBNullAsync(4) ? null : reader.GetString(4)
+        );
+        Assert.False(await reader.ReadAsync());
+
+        return row;
+    }
+
+    private sealed class ThrowingMessagePublisher(Exception failure) : IMessagePublisher
+    {
+        public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default)
+            where T : class, IMessage => Task.CompletedTask;
+
+        public Task PublishBatchAsync<T>(IReadOnlyCollection<T> messages, CancellationToken cancellationToken = default)
+            where T : class, IMessage => Task.FromException(failure);
+
+        public Task<long> PublishScheduledAsync<T>(
+            T message,
+            DateTimeOffset scheduledEnqueueTimeUtc,
+            CancellationToken cancellationToken = default
+        )
+            where T : class, IMessage => Task.FromResult(0L);
+
+        public Task CancelScheduledAsync<T>(long sequenceNumber, CancellationToken cancellationToken = default)
+            where T : class, IMessage => Task.CompletedTask;
+    }
+
     private async Task<Guid> CreateUserAsync()
     {
         string sub = $"sub-achievement-{Guid.NewGuid():N}";

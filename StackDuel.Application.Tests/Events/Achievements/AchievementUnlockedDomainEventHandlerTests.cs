@@ -125,6 +125,19 @@ public class AchievementUnlockedDomainEventHandlerTests
             )
             .ThrowsAsync(new InvalidOperationException("hub is down"));
 
-        await Handler().Handle(Unlocked(definition.Id), CancellationToken.None);
+        Exception? thrown = await Record.ExceptionAsync(() =>
+            Handler().Handle(Unlocked(definition.Id), CancellationToken.None)
+        );
+
+        Assert.Null(thrown);
+        _notificationService.Verify(
+            x =>
+                x.NotifyAchievementUnlockedAsync(
+                    It.IsAny<Guid>(),
+                    It.IsAny<AchievementUnlockedNotification>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
     }
 }

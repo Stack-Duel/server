@@ -212,7 +212,7 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
         if (drafts.Count == 0)
             return;
 
-        IReadOnlyDictionary<string, Guid> eventTypeIds = ResolveEventTypeIds(drafts);
+        Dictionary<string, Guid> eventTypeIds = ResolveEventTypeIds(drafts);
         List<OutboxMessage> candidates = [.. drafts.Select(draft => ToOutboxMessage(draft, eventTypeIds))];
         HashSet<OutboxEventAggregateKey> existing = GetExistingOutboxKeys(candidates);
         foreach (OutboxMessage candidate in candidates)
@@ -248,7 +248,7 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
         }
     }
 
-    private IReadOnlyDictionary<string, Guid> ResolveEventTypeIds(IReadOnlyCollection<OutboxMessageDraft> drafts)
+    private Dictionary<string, Guid> ResolveEventTypeIds(IReadOnlyCollection<OutboxMessageDraft> drafts)
     {
         string[] codes = drafts.Select(draft => draft.EventTypeCode).Distinct().ToArray();
         Dictionary<string, Guid> ids = OutboxEventTypes
@@ -271,7 +271,7 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
         return ids;
     }
 
-    private static void EnsureEventTypesExist(string[] codes, IReadOnlyDictionary<string, Guid> ids)
+    private static void EnsureEventTypesExist(string[] codes, Dictionary<string, Guid> ids)
     {
         string[] missing = codes.Where(code => !ids.ContainsKey(code)).ToArray();
         if (missing.Length > 0)
@@ -389,7 +389,7 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
 
     private bool DetachPersisted(
         IReadOnlyCollection<OutboxMessage> pending,
-        IReadOnlySet<OutboxEventAggregateKey> persistedKeys
+        HashSet<OutboxEventAggregateKey> persistedKeys
     )
     {
         int detachedCount = 0;

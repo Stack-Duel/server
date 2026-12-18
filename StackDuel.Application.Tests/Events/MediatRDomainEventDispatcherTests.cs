@@ -76,6 +76,65 @@ public sealed class MediatRDomainEventDispatcherTests
         );
     }
 
+    [Fact]
+    public async Task DispatchAsync_WhenTheWakeupPublishFails_StillDispatchesEveryDomainEvent()
+    {
+        _messagePublisher
+            .Setup(publisher =>
+                publisher.PublishAsync(It.IsAny<OutboxMessagesAvailableMessage>(), It.IsAny<CancellationToken>())
+            )
+            .ThrowsAsync(new InvalidOperationException("broker is unreachable"));
+        IDomainEvent[] events =
+        [
+            new FeedbackSubmittedDomainEvent(Guid.NewGuid(), Guid.NewGuid(), FeedbackType.Bug),
+        ];
+
+        Exception? thrown = await Record.ExceptionAsync(() => CreateDispatcher().DispatchAsync(events));
+
+        Assert.Null(thrown);
+        _domainEventPublisher.Verify(
+            publisher => publisher.Publish(It.IsAny<INotification>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenCancelledDuringTheWakeupPublish_PropagatesTheCancellation()
+    {
+        using CancellationTokenSource cancellation = new();
+        await cancellation.CancelAsync();
+        _messagePublisher
+            .Setup(publisher =>
+                publisher.PublishAsync(It.IsAny<OutboxMessagesAvailableMessage>(), It.IsAny<CancellationToken>())
+            )
+            .ThrowsAsync(new OperationCanceledException(cancellation.Token));
+        IDomainEvent[] events =
+        [
+            new FeedbackSubmittedDomainEvent(Guid.NewGuid(), Guid.NewGuid(), FeedbackType.Bug),
+        ];
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => CreateDispatcher().DispatchAsync(events, cancellation.Token)
+        );
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenAGameEndsWithoutCompleting_DoesNotPublishOutboxWakeup()
+    {
+        IDomainEvent[] events =
+        [
+            new GameCompletedDomainEvent(Guid.NewGuid(), GameStatus.Cancelled, DateTime.UtcNow),
+        ];
+
+        await CreateDispatcher().DispatchAsync(events);
+
+        _messagePublisher.Verify(
+            publisher =>
+                publisher.PublishAsync(It.IsAny<OutboxMessagesAvailableMessage>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
     private MediatRDomainEventDispatcher CreateDispatcher() => new(
         _domainEventPublisher.Object,
         _messagePublisher.Object,

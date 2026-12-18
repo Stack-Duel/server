@@ -6,9 +6,14 @@ using System.Text.RegularExpressions;
 
 namespace StackDuel.Data.Commands;
 
-internal static class NewScriptCommand
+internal static partial class NewScriptCommand
 {
-    private static readonly Regex ValidScriptName = new(@"\A[A-Za-z0-9][A-Za-z0-9_-]*\z", RegexOptions.CultureInvariant);
+    [GeneratedRegex(
+        @"\A[A-Za-z0-9][A-Za-z0-9_-]*\z",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000
+    )]
+    private static partial Regex ValidScriptName();
 
     public static Command Create()
     {
@@ -53,7 +58,7 @@ internal static class NewScriptCommand
 
     internal static string CreateScript(string groupDirectory, string scriptName, DateOnly date)
     {
-        if (!ValidScriptName.IsMatch(scriptName))
+        if (!ValidScriptName().IsMatch(scriptName))
         {
             throw new ArgumentException(
                 "Script name must start with a letter or digit and contain only letters, digits, hyphens, or underscores.",
