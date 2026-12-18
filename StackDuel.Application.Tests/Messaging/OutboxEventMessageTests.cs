@@ -12,7 +12,7 @@ public sealed class OutboxEventMessageTests
         1,
         "FeedbackSubmission",
         Guid.NewGuid(),
-        JsonDocument.Parse("""{"value":1}""").RootElement,
+        JsonElement.Parse("""{"value":1}"""),
         DateTime.UtcNow
     );
 
