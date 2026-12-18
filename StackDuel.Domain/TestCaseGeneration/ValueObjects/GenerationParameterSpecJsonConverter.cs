@@ -22,18 +22,10 @@ public sealed class GenerationParameterSpecJsonConverter : JsonConverter<Generat
             GenerationJson.ReadString(root, "ValueType")
             ?? throw new JsonException("Generation parameter is missing a value type.");
 
-        if (TryReadConstraints(root, options, out IReadOnlyList<GenerationConstraint> constraints))
-            return new GenerationParameterSpec(name, valueType, constraints);
+        if (!TryReadConstraints(root, options, out IReadOnlyList<GenerationConstraint> constraints))
+            throw new JsonException($"Generation parameter '{name}' is missing its constraints.");
 
-        return new GenerationParameterSpec(
-            name,
-            valueType,
-            GenerationJson.ReadDouble(root, "Min"),
-            GenerationJson.ReadDouble(root, "Max"),
-            GenerationJson.ReadInt(root, "LengthMin"),
-            GenerationJson.ReadInt(root, "LengthMax"),
-            GenerationJson.ReadString(root, "Charset")
-        );
+        return new GenerationParameterSpec(name, valueType, constraints);
     }
 
     public override void Write(Utf8JsonWriter writer, GenerationParameterSpec value, JsonSerializerOptions options)

@@ -24,14 +24,7 @@ internal sealed class TestCaseGenerationJobConfiguration : IEntityTypeConfigurat
             .Property(j => j.Parameters)
             .HasColumnName("parameters")
             .HasColumnType("jsonb")
-            .HasConversion(
-                parameters => JsonSerializer.Serialize(parameters, (JsonSerializerOptions?)null),
-                json =>
-                    JsonSerializer.Deserialize<IReadOnlyList<GenerationParameterSpec>>(
-                        json,
-                        (JsonSerializerOptions?)null
-                    ) ?? new List<GenerationParameterSpec>()
-            )
+            .HasConversion(GenerationParameterSpecConversion.Converter, GenerationParameterSpecConversion.Comparer)
             .IsRequired();
 
         builder.Property(j => j.OutputValueType).HasColumnName("output_value_type").HasMaxLength(100).IsRequired();
