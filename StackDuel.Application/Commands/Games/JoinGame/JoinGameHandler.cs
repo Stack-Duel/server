@@ -4,10 +4,10 @@ using StackDuel.Application.Games;
 
 namespace StackDuel.Application.Commands.Games.JoinGame;
 
-internal sealed class JoinGameHandler(IGameJoiner gameJoiner, IValidator<JoinGameCommand> validator)
-    : AbstractCommandHandler<JoinGameCommand>(validator)
+internal sealed class JoinGameHandler(IGameJoiner gameJoiner)
+    : ICommandHandler<JoinGameCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         JoinGameCommand request,
         CancellationToken cancellationToken
     ) => await gameJoiner.JoinAsync(request.GameId, request.RequestedByUserId, cancellationToken);

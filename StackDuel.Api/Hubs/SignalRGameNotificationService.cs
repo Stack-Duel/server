@@ -5,7 +5,7 @@ using StackDuel.Domain.Submissions.Enums;
 
 namespace StackDuel.Api.Hubs;
 
-internal sealed class SignalRGameNotificationService(IHubContext<GameHub> hubContext) : IGameNotificationService
+internal sealed class SignalRGameNotificationService(IHubContext<PlayerHub> hubContext) : IGameNotificationService
 {
     public const string GameCompletedMethod = "GameCompleted";
     public const string GameLobbyUpdatedMethod = "GameLobbyUpdated";
@@ -22,7 +22,7 @@ internal sealed class SignalRGameNotificationService(IHubContext<GameHub> hubCon
         var payload = new GameCompletedNotification(gameId, status, endedAt);
 
         return hubContext
-            .Clients.Group(GameHub.GroupNameFor(gameId))
+            .Clients.Group(PlayerHub.GroupNameFor(gameId))
             .SendAsync(GameCompletedMethod, payload);
     }
 
@@ -31,7 +31,7 @@ internal sealed class SignalRGameNotificationService(IHubContext<GameHub> hubCon
         var payload = new GameLobbyUpdatedNotification(gameId);
 
         return hubContext
-            .Clients.Group(GameHub.GroupNameFor(gameId))
+            .Clients.Group(PlayerHub.GroupNameFor(gameId))
             .SendAsync(GameLobbyUpdatedMethod, payload);
     }
 
@@ -40,7 +40,7 @@ internal sealed class SignalRGameNotificationService(IHubContext<GameHub> hubCon
         var payload = new GameProgressUpdatedNotification(gameId);
 
         return hubContext
-            .Clients.Group(GameHub.GroupNameFor(gameId))
+            .Clients.Group(PlayerHub.GroupNameFor(gameId))
             .SendAsync(GameProgressUpdatedMethod, payload);
     }
 
@@ -54,7 +54,7 @@ internal sealed class SignalRGameNotificationService(IHubContext<GameHub> hubCon
         var payload = new GameParticipantAttemptedNotification(gameId, userId, status, attemptedAt);
 
         return hubContext
-            .Clients.Group(GameHub.GroupNameFor(gameId))
+            .Clients.Group(PlayerHub.GroupNameFor(gameId))
             .SendAsync(GameParticipantAttemptedMethod, payload);
     }
 
@@ -68,7 +68,7 @@ internal sealed class SignalRGameNotificationService(IHubContext<GameHub> hubCon
         var payload = new GameParticipantReactedNotification(gameId, userId, emoji, sentAt);
 
         return hubContext
-            .Clients.Group(GameHub.GroupNameFor(gameId))
+            .Clients.Group(PlayerHub.GroupNameFor(gameId))
             .SendAsync(GameParticipantReactedMethod, payload);
     }
 }

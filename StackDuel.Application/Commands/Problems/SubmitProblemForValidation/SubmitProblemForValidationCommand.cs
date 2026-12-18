@@ -4,7 +4,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Problems.SubmitProblemForValidation;
 
-internal sealed record SubmitProblemForValidationCommand(
+public sealed record SubmitProblemForValidationCommand(
     Guid ProblemId,
     Guid? RequestedByUserId = null
 ) : ICommand, IAuditableCommand, INotFoundWhenUnauthorizedCommand

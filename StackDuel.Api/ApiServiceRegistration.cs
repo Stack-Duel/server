@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using StackDuel.Api.Authorization;
 using StackDuel.Api.Extensions;
@@ -19,6 +20,13 @@ public static class ApiServiceRegistration
 
     public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
         services
             .AddControllers()
             .AddJsonOptions(options =>
@@ -61,6 +69,7 @@ public static class ApiServiceRegistration
             });
         services.AddSingleton<IGameNotificationService, SignalRGameNotificationService>();
         services.AddSingleton<ISubmissionNotificationService, SignalRSubmissionNotificationService>();
+        services.AddSingleton<IAchievementNotificationService, SignalRAchievementNotificationService>();
 
         return services;
     }
@@ -86,8 +95,7 @@ public static class ApiServiceRegistration
         app.UseAuthorization();
         app.UseMiddleware<AccountContextMiddleware>();
         app.MapControllers();
-        app.MapHub<GameHub>("/hubs/game");
-        app.MapHub<SubmissionHub>("/hubs/submission");
+        app.MapHub<PlayerHub>("/hubs/player");
         app.Map("/hubs/language-server", LanguageServerBridgeEndpoint.HandleAsync).RequireAuthorization();
     }
 }

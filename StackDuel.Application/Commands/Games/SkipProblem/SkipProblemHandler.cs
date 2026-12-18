@@ -14,11 +14,10 @@ internal sealed class SkipProblemHandler(
     IUnitOfWork unitOfWork,
     IDomainEventDispatcher domainEventDispatcher,
     IGameProblemAdvancer gameProblemAdvancer,
-    IGameConcurrencyGuard gameConcurrencyGuard,
-    IValidator<SkipProblemCommand> validator
-) : AbstractCommandHandler<SkipProblemCommand, SkipProblemResultDto>(validator)
+    IGameConcurrencyGuard gameConcurrencyGuard
+) : ICommandHandler<SkipProblemCommand, SkipProblemResultDto>
 {
-    protected override async Task<Result<SkipProblemResultDto>> HandleValidated(
+    public async Task<Result<SkipProblemResultDto>> Handle(
         SkipProblemCommand request,
         CancellationToken cancellationToken
     )

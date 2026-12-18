@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using StackDuel.IntegrationTests.Infrastructure;
 
 namespace StackDuel.IntegrationTests;
@@ -28,6 +30,18 @@ public abstract class ApiIntegrationTestBase(IntegrationTestEnvironment environm
         _client = null;
 
         await DatabaseReset.TruncateEverythingAsync(environment.ConnectionString);
+        ClearProcessWideCaches();
+    }
+
+    /// <summary>
+    /// The API host is shared by the whole collection, so its singleton <see cref="IMemoryCache"/>
+    /// survives the truncate above. Without this, a sub reused by a later test resolves to the
+    /// previous test's user id for the length of the cache window and reads come back empty.
+    /// </summary>
+    private void ClearProcessWideCaches()
+    {
+        if (environment.Factory.Services.GetService<IMemoryCache>() is MemoryCache memoryCache)
+            memoryCache.Clear();
     }
 
     protected static HttpRequestMessage AuthenticatedRequest(HttpMethod method, string requestUri, string sub)

@@ -1,6 +1,6 @@
 ﻿namespace StackDuel.Application.Commands.Users.UpsertUser;
 
-internal sealed record UpsertUserCommand(
+public sealed record UpsertUserCommand(
     string Sub,
     string? Username,
     string? ImageUrl,

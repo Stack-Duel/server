@@ -31,7 +31,8 @@ Where each value comes from:
 - **Auth0 Domain / Audience** — create an API in your Auth0 tenant (Applications → APIs); the API's Identifier is the Audience, and your tenant domain (e.g. `your-tenant.us.auth0.com`) is the Domain. This needs to match whatever `stackduel/web`'s `AUTH0_AUDIENCE` / `AUTH0_DOMAIN` are pointed at — this API validates tokens issued for that Audience.
 - **Connection string** — defaults to the docker-compose Postgres above; only change it if you're pointing at a different database.
 - **Judge0 BaseUrl / Host / ApiKey** — code execution runs through the Judge0 CE API via RapidAPI. Subscribe at [RapidAPI's Judge0 CE listing](https://rapidapi.com/judge0-official/api/judge0-ce), then use your RapidAPI key as `ApiKey`. The default `BaseUrl`/`Host` already match Judge0 CE's RapidAPI endpoint — you shouldn't need to change them.
-- **MessageBus** — defaults to the docker-compose RabbitMQ above; only switch to `AzureServiceBus` if you're deliberately pointing at a real Service Bus namespace.
+- **MessageBus** — defaults to the docker-compose RabbitMQ above; only switch to `AzureServiceBus` if you're deliberately pointing at a real Service Bus namespace. In Azure, configure `MessageBus:AzureServiceBus:FullyQualifiedNamespace` and grant the workload's managed identity the Azure Service Bus Data Sender and Data Receiver roles. A connection string remains available for local development.
+
 
 Java language-server support is separate and optional — `scripts/download-jdtls.sh` (or `.ps1`) downloads the language server and prints the additional `LanguageServer:*` user-secrets commands to run.
 
@@ -57,6 +58,16 @@ once — see [Data that must be re-applied on every run](#data-that-must-be-re-a
 Every group is embedded in the `Data` CLI, which is the only project that touches the database
 schema. The API never migrates: run `migrate` yourself locally, the same way a deploy does.
 
+The outbox relay publishes committed rows to the durable `outbox-events` queue in batches. An
+`outbox-messages-available` wake-up triggers the Quartz job for low latency; a 30-second Quartz sweep
+recovers missed wake-ups. The achievement consumer applies accepted solves, completed games, and bug
+reports to `user_stats`, then awards every newly satisfied active threshold achievement in the same
+transaction. It records each outbox ID in `achievement_event_receipts` with those updates, so retries
+are safe. Stats are rebuilt from source records for the affected user, keeping solve and win streaks
+correct even if messages arrive out of order. Reference migration also awards thresholds already met
+by users in the historical stats backfill. Azure Service Bus delivery is at-least-once; provision both
+queues before enabling the relay.
+
 `dev` and `e2e` hold a handful of problems each — enough to exercise every track and both Judge0
 paths. Hidden test cases are generated from a reference solution rather than seeded, so the
 catalog stays small. The one bulky fixture, the Chinook SQLite database, ships as a binary at
@@ -70,9 +81,14 @@ dotnet run --project StackDuel.Data -- migrate          # schema + reference
 dotnet run --project StackDuel.Data -- migrate --dry-run
 dotnet run --project StackDuel.Data -- status           # applied/pending per group
 dotnet run --project StackDuel.Data -- seed --dev
+dotnet run --project StackDuel.Data -- new-script schema AddUserAchievementStats
 dotnet run --project StackDuel.Data -- reset --force    # drop every table, then migrate (local only)
 dotnet run --project StackDuel.Data -- grant-admin <username>
 ```
+
+`new-script <group> <name>` creates an empty script in that group's folder using the next
+`YYYYMMDDNNNN_Name.sql` filename for today's date. The group must be one of `schema`, `reference`,
+`dev`, or `e2e`; run it from the repository root or `StackDuel.Data` directory.
 
 The connection string is taken from `--connection`, else `ConnectionStrings__DefaultConnection`,
 else user secrets. The CLI shares the API user-secrets id, so
@@ -341,13 +357,15 @@ Environment variables:
 - `CORS_ALLOWED_ORIGINS`: Comma-separated list of allowed frontend origins.
 - `DEPLOY_SCRIPT_PATH`: Repo-relative path to the deployment script to execute, for example `scripts/deploy-scrum.sh`.
 - `MESSAGEBUS_TRANSPORT`: `RabbitMQ` or `AzureServiceBus`.
+- `MESSAGEBUS__AZURESERVICEBUS__FULLYQUALIFIEDNAMESPACE`: Service Bus namespace used with the App Service managed identity.
 - `QUARTZ_SUBMISSIONCLEANUPJOB_CRONEXPRESSION`: Cron expression for the submission cleanup job.
+- `QUARTZ_OUTBOXMESSAGEPUBLISHERJOB_CRONEXPRESSION`: Backstop schedule for publishing outbox events; defaults to every 30 seconds.
 
 Environment secrets:
 
 - `AUTH0_AUDIENCE`: Auth0 API audience.
 - `AUTH0_DOMAIN`: Auth0 domain.
-- `AZURE_SERVICEBUS_CONNECTION_STRING`: Required when `MESSAGEBUS_TRANSPORT` is `AzureServiceBus`.
+- `AZURE_SERVICEBUS_CONNECTION_STRING`: Optional local/development fallback when using Azure Service Bus; Azure deployments should use the namespace setting and managed identity instead.
 - `AZURE_WEBAPP_PUBLISH_PROFILE`: Publish profile XML for the Azure App Service (same content used by the `azure/webapps-deploy` action), used to authenticate the Kudu zip deploy.
 - `DB_CONNECTION_STRING`: Database connection string used by the Data CLI and the app runtime.
 - `RABBITMQ_HOST`: Required when `MESSAGEBUS_TRANSPORT` is `RabbitMQ`.
@@ -364,6 +382,7 @@ The deployment script receives the following environment variables:
 - `AUTH0_AUDIENCE`
 - `AUTH0_DOMAIN`
 - `AZURE_SERVICEBUS_CONNECTION_STRING`
+- `MESSAGEBUS__AZURESERVICEBUS__FULLYQUALIFIEDNAMESPACE`
 - `AZURE_WEBAPP_NAME`
 - `AZURE_WEBAPP_PUBLISH_PROFILE`
 - `CORS_ALLOWED_ORIGINS`
@@ -372,6 +391,7 @@ The deployment script receives the following environment variables:
 - `MIGRATION_BUNDLE_PATH`
 - `PUBLISH_DIR`
 - `QUARTZ_SUBMISSIONCLEANUPJOB_CRONEXPRESSION`
+- `QUARTZ_OUTBOXMESSAGEPUBLISHERJOB_CRONEXPRESSION`
 - `RABBITMQ_HOST`
 - `RABBITMQ_PASSWORD`
 - `RABBITMQ_USERNAME`

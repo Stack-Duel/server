@@ -5,7 +5,7 @@ using StackDuel.Domain.Problems.Enums;
 
 namespace StackDuel.Application.Commands.Problems.UpdateProblem;
 
-internal sealed record UpdateProblemCommand(
+public sealed record UpdateProblemCommand(
     Guid ProblemId,
     string Title,
     string Question,

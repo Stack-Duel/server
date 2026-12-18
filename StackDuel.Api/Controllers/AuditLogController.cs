@@ -1,4 +1,5 @@
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
@@ -6,7 +7,7 @@ using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.Audit;
 using StackDuel.Application.Audit.Dtos;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Audit;
+using StackDuel.Application.Queries.Audit.GetAuditLogPageable;
 using StackDuel.Domain.Authorization.Rbac;
 
 namespace StackDuel.Api.Controllers;
@@ -14,7 +15,7 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/audit-log")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class AuditLogController(IAuditLogService auditLogService) : ControllerBase
+public sealed class AuditLogController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     [RequireUser]
@@ -27,13 +28,15 @@ public sealed class AuditLogController(IAuditLogService auditLogService) : Contr
     )
     {
         return this.ToActionResult(
-            await auditLogService.GetPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
+            await mediator.Send(
+                new GetAuditLogPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    }
+                ),
                 cancellationToken
             )
         );

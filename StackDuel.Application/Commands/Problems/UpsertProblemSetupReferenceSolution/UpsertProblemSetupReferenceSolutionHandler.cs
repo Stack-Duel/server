@@ -9,13 +9,12 @@ using StackDuel.Domain.Problems.Enums;
 namespace StackDuel.Application.Commands.Problems.UpsertProblemSetupReferenceSolution;
 
 internal sealed class UpsertProblemSetupReferenceSolutionHandler(
-    IValidator<UpsertProblemSetupReferenceSolutionCommand> validator,
     IProblemRepository problemRepository,
     IExecutionPipelineRepository executionPipelineRepository,
     IProblemTrackLanguagePolicy trackLanguagePolicy
-) : AbstractCommandHandler<UpsertProblemSetupReferenceSolutionCommand, Guid>(validator)
+) : ICommandHandler<UpsertProblemSetupReferenceSolutionCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         UpsertProblemSetupReferenceSolutionCommand request,
         CancellationToken cancellationToken
     )

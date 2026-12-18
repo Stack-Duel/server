@@ -82,6 +82,8 @@ public sealed partial class DatabaseUpgrader(string connectionString, IUpgradeLo
 
     public bool TryConnect(out string error) => Build(ScriptGroups.Schema).TryConnect(out error);
 
+    public MigrationLock AcquireLock(TimeSpan timeout) => MigrationLock.Acquire(connectionString, timeout);
+
     public GroupStatus GetStatus(ScriptGroup group)
     {
         UpgradeEngine engine = Build(group);

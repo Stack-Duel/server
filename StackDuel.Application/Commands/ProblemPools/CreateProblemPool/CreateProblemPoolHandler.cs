@@ -6,11 +6,10 @@ using StackDuel.Domain.Problems.Entities;
 namespace StackDuel.Application.Commands.ProblemPools.CreateProblemPool;
 
 internal sealed class CreateProblemPoolHandler(
-    IProblemPoolRepository problemPoolRepository,
-    IValidator<CreateProblemPoolCommand> validator
-) : AbstractCommandHandler<CreateProblemPoolCommand, Guid>(validator)
+    IProblemPoolRepository problemPoolRepository
+) : ICommandHandler<CreateProblemPoolCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         CreateProblemPoolCommand request,
         CancellationToken cancellationToken
     )

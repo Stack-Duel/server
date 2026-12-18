@@ -3,7 +3,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Users.UpdateUserGroups;
 
-internal sealed record UpdateUserGroupsCommand(Guid UserId, IReadOnlyCollection<Guid> GroupIds)
+public sealed record UpdateUserGroupsCommand(Guid UserId, IReadOnlyCollection<Guid> GroupIds)
     : ICommand,
         IAuditableCommand
 {

@@ -21,8 +21,7 @@ public class JoinGameByCodeHandlerTests
 
         _handler = new JoinGameByCodeHandler(
             _gameReadRepository.Object,
-            _gameJoiner.Object,
-            new JoinGameByCodeValidator()
+            _gameJoiner.Object
         );
     }
 
@@ -31,7 +30,11 @@ public class JoinGameByCodeHandlerTests
     {
         var command = new JoinGameByCodeCommand(string.Empty, Guid.NewGuid());
 
-        Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
+        Result<Guid> result = await ValidationTestHelper.Handle(
+            command,
+            new JoinGameByCodeValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameReadRepository.Verify(
@@ -62,7 +65,11 @@ public class JoinGameByCodeHandlerTests
     {
         var command = new JoinGameByCodeCommand("ABC", Guid.NewGuid());
 
-        Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
+        Result<Guid> result = await ValidationTestHelper.Handle(
+            command,
+            new JoinGameByCodeValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _gameReadRepository.Verify(

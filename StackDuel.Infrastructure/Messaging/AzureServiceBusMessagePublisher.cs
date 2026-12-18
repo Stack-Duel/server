@@ -10,7 +10,65 @@ internal sealed class AzureServiceBusMessagePublisher(ServiceBusClient client) :
         where T : class, IMessage
     {
         await using var sender = client.CreateSender(QueueNames.ForType<T>());
-        await sender.SendMessageAsync(new ServiceBusMessage(JsonSerializer.Serialize(message)), cancellationToken);
+        await sender.SendMessageAsync(CreateServiceBusMessage(message), cancellationToken);
+    }
+
+    public async Task PublishBatchAsync<T>(
+        IReadOnlyCollection<T> messages,
+        CancellationToken cancellationToken = default
+    )
+        where T : class, IMessage
+    {
+        if (messages.Count == 0)
+            return;
+
+        await using var sender = client.CreateSender(QueueNames.ForType<T>());
+        ServiceBusMessageBatch batch = await sender.CreateMessageBatchAsync(cancellationToken);
+
+        try
+        {
+            foreach (T message in messages)
+            {
+                ServiceBusMessage serviceBusMessage = CreateServiceBusMessage(message);
+                if (batch.TryAddMessage(serviceBusMessage))
+                    continue;
+
+                if (batch.Count == 0)
+                    throw new InvalidOperationException(
+                        $"Message {serviceBusMessage.MessageId} exceeds the Azure Service Bus message size limit."
+                    );
+
+                await sender.SendMessagesAsync(batch, cancellationToken);
+                batch.Dispose();
+                batch = await sender.CreateMessageBatchAsync(cancellationToken);
+
+                if (!batch.TryAddMessage(serviceBusMessage))
+                    throw new InvalidOperationException(
+                        $"Message {serviceBusMessage.MessageId} exceeds the Azure Service Bus message size limit."
+                    );
+            }
+
+            if (batch.Count > 0)
+                await sender.SendMessagesAsync(batch, cancellationToken);
+        }
+        finally
+        {
+            batch.Dispose();
+        }
+    }
+
+    private static ServiceBusMessage CreateServiceBusMessage<T>(T message)
+        where T : class, IMessage
+    {
+        var serviceBusMessage = new ServiceBusMessage(JsonSerializer.Serialize(message))
+        {
+            ContentType = "application/json",
+        };
+
+        if (message is IIdempotentMessage idempotentMessage)
+            serviceBusMessage.MessageId = idempotentMessage.IdempotencyKey;
+
+        return serviceBusMessage;
     }
 
     /// <summary>

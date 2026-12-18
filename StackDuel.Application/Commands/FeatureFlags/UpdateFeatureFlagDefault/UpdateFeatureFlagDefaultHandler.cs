@@ -6,11 +6,10 @@ using StackDuel.Domain.FeatureFlags.Entities;
 namespace StackDuel.Application.Commands.FeatureFlags.UpdateFeatureFlagDefault;
 
 internal sealed class UpdateFeatureFlagDefaultHandler(
-    IValidator<UpdateFeatureFlagDefaultCommand> validator,
     IFeatureFlagWriteRepository writeRepository
-) : AbstractCommandHandler<UpdateFeatureFlagDefaultCommand>(validator)
+) : ICommandHandler<UpdateFeatureFlagDefaultCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateFeatureFlagDefaultCommand request,
         CancellationToken cancellationToken
     )

@@ -27,8 +27,7 @@ public class AddProblemsToPoolHandlerTests
         _handler = new AddProblemsToPoolHandler(
             _problemPoolRepository.Object,
             _unitOfWork.Object,
-            _problemReadRepository.Object,
-            new AddProblemsToPoolValidator()
+            _problemReadRepository.Object
         );
     }
 
@@ -52,7 +51,11 @@ public class AddProblemsToPoolHandlerTests
     public async Task Handle_ExplicitIds_NoSelection_ReturnsInvalid()
     {
         var command = new AddProblemsToPoolCommand("pool", [], false, null, []);
-        Result<int> result = await _handler.Handle(command, CancellationToken.None);
+        Result<int> result = await ValidationTestHelper.Handle(
+            command,
+            new AddProblemsToPoolValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
     }

@@ -20,11 +20,10 @@ internal sealed partial class SubmitGameProblemHandler(
     IProblemReadRepository problemReadRepository,
     IDomainEventDispatcher domainEventDispatcher,
     ISubmissionCreator submissionCreator,
-    IValidator<SubmitGameProblemCommand> validator,
     ILogger<SubmitGameProblemHandler> logger
-) : AbstractCommandHandler<SubmitGameProblemCommand, Guid>(validator)
+) : ICommandHandler<SubmitGameProblemCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         SubmitGameProblemCommand request,
         CancellationToken cancellationToken
     )

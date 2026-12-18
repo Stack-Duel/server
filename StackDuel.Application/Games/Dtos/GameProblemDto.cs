@@ -12,8 +12,6 @@ public sealed record GameLatestSubmissionDto(Guid SubmissionId, SubmissionStatus
 /// </summary>
 public sealed record GameCurrentProblemDto(Guid ProblemId, GameLatestSubmissionDto? LatestSubmission = null);
 
-public sealed record GameParticipantScoreDto(Guid UserId, int Score, GameCurrentProblemDto? CurrentProblem);
-
 public sealed record SolvedProblemSubmissionDto(Guid ProblemId, Guid SubmissionId);
 
 public sealed record GameProblemHistoryDto(

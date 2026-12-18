@@ -25,7 +25,6 @@ public class UpdateProblemHandlerTests
     public UpdateProblemHandlerTests()
     {
         _handler = new UpdateProblemHandler(
-            new UpdateProblemValidator(),
             _problemRepository.Object,
             _problemReadRepository.Object,
             _slugService.Object
@@ -237,7 +236,11 @@ public class UpdateProblemHandlerTests
     {
         var command = ValidCommand(Guid.NewGuid()) with { Title = "" };
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new UpdateProblemValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _problemRepository.Verify(x => x.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);

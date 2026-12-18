@@ -8,13 +8,6 @@ public sealed class ExecutionEngineOptions : IOption
 
     public Judge0Options Judge0 { get; init; } = new();
 
-    public JsxTranspilerOptions JsxTranspiler { get; init; } = new();
-}
-
-public sealed class JsxTranspilerOptions
-{
-    public string EsbuildPath { get; init; } = "esbuild";
-    public int TimeoutSeconds { get; init; } = 10;
 }
 
 public sealed class Judge0Options
@@ -30,4 +23,6 @@ public sealed class Judge0Options
     public bool UseCallback { get; init; } = false;
     public string CallbackSecret { get; init; } = string.Empty;
     public string PublicBaseUrl { get; init; } = string.Empty;
+    public int WallTimeLimitInSeconds { get; init; } = 15;
+    public int MaxOutputSizeKb { get; init; } = 256;
 }

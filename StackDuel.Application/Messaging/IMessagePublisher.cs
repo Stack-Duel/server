@@ -5,6 +5,9 @@ public interface IMessagePublisher
     Task PublishAsync<T>(T message, CancellationToken cancellationToken = default)
         where T : class, IMessage;
 
+    Task PublishBatchAsync<T>(IReadOnlyCollection<T> messages, CancellationToken cancellationToken = default)
+        where T : class, IMessage;
+
     /// <summary>
     /// Publishes a message for delayed delivery at (approximately) scheduledEnqueueTimeUtc.
     /// Returns a transport-specific handle that can be passed to CancelScheduledAsync to

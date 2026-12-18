@@ -34,7 +34,6 @@ public class UpsertUserHandlerTests
             .ReturnsAsync(true);
 
         _handler = new UpsertUserHandler(
-            new UpsertUserValidator(),
             new UserFactory(),
             _usernameGenerator.Object,
             _userRepository.Object,
@@ -309,7 +308,11 @@ public class UpsertUserHandlerTests
     {
         var command = new UpsertUserCommand(ValidSub, null, null, new string('a', 1000));
 
-        Result result = await _handler.Handle(command, CancellationToken.None);
+        Result result = await ValidationTestHelper.Handle(
+            command,
+            new UpsertUserValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _userRepository.Verify(x => x.FindBySubAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);

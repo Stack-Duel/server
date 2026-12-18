@@ -28,13 +28,18 @@ on:
       image:
         description: "Fully qualified image reference that was pushed, empty unless container was 'push'"
         value: ${{ jobs.build.outputs.image }}
+      migrator-image:
+        description: "Fully qualified migrator image reference that was pushed, empty unless container was 'push'"
+        value: ${{ jobs.build.outputs.migrator-image }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     outputs:
       image: ${{ steps.image-ref.outputs.pushed }}
+      migrator-image: ${{ steps.image-ref.outputs.migrator-pushed }}
 
     steps:
       - name: Validate container input
@@ -46,10 +51,10 @@ jobs:
           exit 1
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: ${{ inputs.dotnet-version }}
 
@@ -73,7 +78,7 @@ jobs:
 
       - name: Upload API artifact
         if: ${{ inputs.upload-artifact }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: webapp
           path: ./publish
@@ -85,7 +90,7 @@ jobs:
 
       - name: Upload the Data CLI artifact
         if: ${{ inputs.upload-migration-artifacts }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: data-cli
           path: ./data-publish
@@ -104,27 +109,30 @@ jobs:
           commit_tag="$registry_path:${GITHUB_SHA}"
 
           tags="$commit_tag"
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             tags="$tags,$registry_path:main"
           fi
 
-          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          migrator_commit_tag="${commit_tag}-migrator"
 
-          if [ "$CONTAINER" = "push" ]; then
+          migrator_tags="$migrator_commit_tag"
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            migrator_tags="$migrator_tags,$registry_path:main-migrator"
+          fi
+
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "scan-target=$commit_tag" >> "$GITHUB_OUTPUT"
+          echo "migrator-tags=$migrator_tags" >> "$GITHUB_OUTPUT"
+          echo "migrator-scan-target=$migrator_commit_tag" >> "$GITHUB_OUTPUT"
+
+          if [[ "$CONTAINER" == "push" ]]; then
             echo "pushed=$commit_tag" >> "$GITHUB_OUTPUT"
+            echo "migrator-pushed=$migrator_commit_tag" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Docker Buildx
         if: ${{ inputs.container != 'none' }}
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        if: ${{ inputs.container == 'push' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Build container image
         if: ${{ inputs.container != 'none' }}
@@ -132,7 +140,74 @@ jobs:
         with:
           context: .
           file: StackDuel.Api/Dockerfile
-          push: ${{ inputs.container == 'push' }}
+          push: false
+          load: true
           tags: ${{ steps.image-ref.outputs.tags }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=min
+
+      - name: Build migrator image
+        if: ${{ inputs.container != 'none' }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: StackDuel.Api/Dockerfile
+          target: migrator
+          push: false
+          load: true
+          tags: ${{ steps.image-ref.outputs.migrator-tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=min
+
+      - name: Scan image for OS and library vulnerabilities
+        if: ${{ inputs.container != 'none' }}
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-ref.outputs.scan-target }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+          format: table
+
+      - name: Scan migrator image for OS and library vulnerabilities
+        if: ${{ inputs.container != 'none' }}
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-ref.outputs.migrator-scan-target }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+          format: table
+
+      - name: Log in to GitHub Container Registry
+        if: ${{ inputs.container == 'push' }}
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the scanned image
+        if: ${{ inputs.container == 'push' }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: StackDuel.Api/Dockerfile
+          push: true
+          tags: ${{ steps.image-ref.outputs.tags }}
+          cache-from: type=gha
+          provenance: mode=max
+          sbom: true
+
+      - name: Push the scanned migrator image
+        if: ${{ inputs.container == 'push' }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: StackDuel.Api/Dockerfile
+          target: migrator
+          push: true
+          tags: ${{ steps.image-ref.outputs.migrator-tags }}
+          cache-from: type=gha
+          provenance: mode=max
+          sbom: true

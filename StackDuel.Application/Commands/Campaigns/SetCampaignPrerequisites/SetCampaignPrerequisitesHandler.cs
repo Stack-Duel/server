@@ -8,11 +8,10 @@ namespace StackDuel.Application.Commands.Campaigns.SetCampaignPrerequisites;
 
 internal sealed class SetCampaignPrerequisitesHandler(
     ICampaignReadRepository campaignReadRepository,
-    ICampaignWriteRepository campaignWriteRepository,
-    IValidator<SetCampaignPrerequisitesCommand> validator
-) : AbstractCommandHandler<SetCampaignPrerequisitesCommand>(validator)
+    ICampaignWriteRepository campaignWriteRepository
+) : ICommandHandler<SetCampaignPrerequisitesCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         SetCampaignPrerequisitesCommand request,
         CancellationToken cancellationToken
     )

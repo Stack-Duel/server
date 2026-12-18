@@ -8,12 +8,11 @@ using StackDuel.Domain.Users.Events;
 namespace StackDuel.Application.Commands.Users.UpdateProfilePrivacy;
 
 internal sealed partial class UpdateProfilePrivacyHandler(
-    IValidator<UpdateProfilePrivacyCommand> validator,
     IUserWriteRepository userWriteRepository,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<UpdateProfilePrivacyCommand>(validator)
+) : ICommandHandler<UpdateProfilePrivacyCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateProfilePrivacyCommand request,
         CancellationToken cancellationToken
     )

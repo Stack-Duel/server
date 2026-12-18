@@ -3,7 +3,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.FeatureFlags.UpdateFeatureFlagRollout;
 
-internal sealed record UpdateFeatureFlagRolloutCommand(Guid FlagId, int RolloutPercentage) : ICommand, IAuditableCommand
+public sealed record UpdateFeatureFlagRolloutCommand(Guid FlagId, int RolloutPercentage) : ICommand, IAuditableCommand
 {
     public string AuditAction => "feature-flag.rollout-updated";
     public string? AuditTargetType => "feature-flag";

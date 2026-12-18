@@ -10,7 +10,6 @@ using StackDuel.Domain.SeedWork;
 namespace StackDuel.Application.Commands.Problems.CreateDraftProblem;
 
 internal sealed class CreateDraftProblemHandler(
-    IValidator<CreateDraftProblemCommand> validator,
     ITrackReadRepository trackReadRepository,
     IProblemRepository problemRepository,
     ISlugService slugService,
@@ -18,9 +17,9 @@ internal sealed class CreateDraftProblemHandler(
     IUnitOfWork unitOfWork,
     IAdvisoryLockService advisoryLockService,
     UserContext userContext
-) : AbstractCommandHandler<CreateDraftProblemCommand, Guid>(validator)
+) : ICommandHandler<CreateDraftProblemCommand, Guid>
 {
-    protected override async Task<Result<Guid>> HandleValidated(
+    public async Task<Result<Guid>> Handle(
         CreateDraftProblemCommand command,
         CancellationToken cancellationToken
     )

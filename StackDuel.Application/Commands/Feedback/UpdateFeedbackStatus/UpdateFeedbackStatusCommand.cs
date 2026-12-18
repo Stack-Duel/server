@@ -3,7 +3,7 @@ using StackDuel.Domain.Feedback.Enums;
 
 namespace StackDuel.Application.Commands.Feedback.UpdateFeedbackStatus;
 
-internal sealed record UpdateFeedbackStatusCommand(Guid FeedbackId, FeedbackStatus Status, string? AdminNote)
+public sealed record UpdateFeedbackStatusCommand(Guid FeedbackId, FeedbackStatus Status, string? AdminNote)
     : ICommand,
         IAuditableCommand
 {

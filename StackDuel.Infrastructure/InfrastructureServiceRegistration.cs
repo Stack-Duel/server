@@ -1,3 +1,4 @@
+using Azure.Identity;
 using Azure.Messaging.ServiceBus;
 using Azure.Storage.Blobs;
 using Discord.Webhook;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Quartz;
 using RabbitMQ.Client;
+using StackDuel.Application.Achievements;
 using StackDuel.Application.Announcements;
 using StackDuel.Application.Audit;
 using StackDuel.Application.Campaigns;
@@ -55,8 +57,10 @@ using StackDuel.Infrastructure.ExecutionEngine;
 using StackDuel.Infrastructure.ExecutionEngine.CodeTemplates;
 using StackDuel.Infrastructure.ExecutionEngine.Judge0;
 using StackDuel.Infrastructure.ExecutionEngine.StepHandlers;
+using StackDuel.Infrastructure.Images;
 using StackDuel.Infrastructure.Jobs.DailyChallenges;
 using StackDuel.Infrastructure.Jobs.Games;
+using StackDuel.Infrastructure.Jobs.Outbox;
 using StackDuel.Infrastructure.Jobs.ProblemValidation;
 using StackDuel.Infrastructure.Jobs.Submissions;
 using StackDuel.Infrastructure.Jobs.TestCaseGeneration;
@@ -66,7 +70,9 @@ using StackDuel.Infrastructure.Messaging;
 using StackDuel.Infrastructure.Messaging.Consumers;
 using StackDuel.Infrastructure.Persistence;
 using StackDuel.Infrastructure.Persistence.Read;
+using StackDuel.Infrastructure.Persistence.Repositories;
 using StackDuel.Infrastructure.ProblemValidation;
+using StackDuel.Infrastructure.Repositories.Achievements;
 using StackDuel.Infrastructure.Repositories.AuditLog;
 using StackDuel.Infrastructure.Repositories.Authorization;
 using StackDuel.Infrastructure.Repositories.Campaigns;
@@ -139,7 +145,15 @@ public static class InfrastructureServiceRegistration
 
         if (opts.Transport.Equals("AzureServiceBus", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddSingleton(new ServiceBusClient(opts.AzureServiceBus.ConnectionString));
+            ServiceBusClient serviceBusClient = !string.IsNullOrWhiteSpace(opts.AzureServiceBus.FullyQualifiedNamespace)
+                ? new ServiceBusClient(opts.AzureServiceBus.FullyQualifiedNamespace, new DefaultAzureCredential())
+                : !string.IsNullOrWhiteSpace(opts.AzureServiceBus.ConnectionString)
+                    ? new ServiceBusClient(opts.AzureServiceBus.ConnectionString)
+                    : throw new InvalidOperationException(
+                        "Configure MessageBus:AzureServiceBus:FullyQualifiedNamespace for managed identity, or provide a local development connection string."
+                    );
+
+            services.AddSingleton(serviceBusClient);
             services.AddScoped<IMessagePublisher, AzureServiceBusMessagePublisher>();
             services.AddHostedService<AzureServiceBusConsumerService>();
         }
@@ -195,10 +209,6 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<ICodeTemplateStrategy, SQLiteCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategy, JavaCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategy, CppCodeTemplateStrategy>();
-        services.AddSingleton(opts.JsxTranspiler);
-
-        services.AddScoped<IJsxTranspiler, EsbuildJsxTranspiler>();
-        services.AddScoped<ICodeTemplateStrategy, ReactCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategy, VanillaJsCodeTemplateStrategy>();
         services.AddScoped<ICodeTemplateStrategyResolver, CodeTemplateStrategyResolver>();
 
@@ -234,6 +244,9 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IGameExpirySweepService, GameExpirySweepService>();
         services.AddScoped<IAvatarCleanupService, AvatarCleanupService>();
         services.AddScoped<IDailyChallengeAssignmentService, DailyChallengeAssignmentService>();
+        services.AddScoped<IOutboxMessageRepository, OutboxMessageRepository>();
+        services.AddScoped<OutboxMessagePublisherService>();
+        services.AddScoped<AchievementEventProcessor>();
 
         var opts = configuration.GetSection(JobScheduleOptions.SectionName).Get<JobScheduleOptions>()
             ?? new JobScheduleOptions();
@@ -282,6 +295,13 @@ public static class InfrastructureServiceRegistration
                     .WithCronSchedule(opts.ProblemValidationJobProcessorJob.CronExpression)
             );
 
+            q.AddJob<OutboxMessagePublisherJob>(OutboxMessagePublisherJob.Key, j => j.StoreDurably());
+            q.AddTrigger(t =>
+                t.ForJob(OutboxMessagePublisherJob.Key)
+                    .WithIdentity("OutboxMessagePublisherJob-trigger")
+                    .WithCronSchedule(opts.OutboxMessagePublisherJob.CronExpression)
+            );
+
             q.AddJob<AvatarCleanupJob>(AvatarCleanupJob.Key, j => j.StoreDurably());
             q.AddTrigger(t =>
                 t.ForJob(AvatarCleanupJob.Key)
@@ -318,6 +338,7 @@ public static class InfrastructureServiceRegistration
 
         services.AddSingleton(new BlobServiceClient(opts.ConnectionString));
         services.AddScoped<IAvatarBlobStorage, AzureAvatarBlobStorage>();
+        services.AddScoped<IAvatarImageSanitizer, SkiaSharpAvatarImageSanitizer>();
 
         return services;
     }
@@ -384,6 +405,8 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IProblemValidationJobRepository, ProblemValidationJobRepository>();
         services.AddScoped<IProblemValidationJobReadRepository, ProblemValidationJobReadRepository>();
         services.AddScoped<IUserReadRepository, UserReadRepository>();
+        services.AddScoped<IUserStatsReadRepository, UserStatsReadRepository>();
+        services.AddScoped<IAchievementReadRepository, AchievementReadRepository>();
         services.AddScoped<IUserWriteRepository, UserWriteRepository>();
         services.AddScoped<IUserAvatarWriteRepository, UserAvatarWriteRepository>();
         services.AddScoped<ITrackReadRepository, TrackReadRepository>();

@@ -11,16 +11,16 @@ using StackDuel.Domain.Users.ValueObjects;
 namespace StackDuel.Application.Commands.Users.UploadUserAvatar;
 
 internal sealed class UploadUserAvatarHandler(
-    IValidator<UploadUserAvatarCommand> validator,
     IUserWriteRepository userRepository,
     IUserAvatarWriteRepository userAvatarRepository,
     IAvatarBlobStorage avatarBlobStorage,
+    IAvatarImageSanitizer avatarImageSanitizer,
     IDomainEventDispatcher domainEventDispatcher
-) : AbstractCommandHandler<UploadUserAvatarCommand, string>(validator)
+) : ICommandHandler<UploadUserAvatarCommand, string>
 {
     private const int MaxAvatarsToKeep = 3;
 
-    protected override async Task<Result<string>> HandleValidated(
+    public async Task<Result<string>> Handle(
         UploadUserAvatarCommand request,
         CancellationToken cancellationToken
     )
@@ -30,14 +30,19 @@ internal sealed class UploadUserAvatarHandler(
         if (user is null)
             return Result.NotFound();
 
-        ImageFormat format = ImageSignature.Detect(request.Content)!;
+        Result<SanitizedAvatarImage> sanitized = avatarImageSanitizer.Sanitize(request.Content);
+
+        if (!sanitized.IsSuccess)
+            return Result<string>.Invalid(sanitized.ValidationErrors);
+
+        SanitizedAvatarImage image = sanitized.Value;
 
         var avatarId = Guid.NewGuid();
         string blobUrl = await avatarBlobStorage.UploadAsync(
             request.UserId,
             avatarId,
-            request.Content,
-            format.ContentType,
+            image.Content,
+            image.ContentType,
             cancellationToken
         );
 

@@ -26,7 +26,6 @@ public class SetProblemReactionHandlerTests
         _problemReactionWriteRepository = new Mock<IProblemReactionWriteRepository>();
 
         _handler = new SetProblemReactionHandler(
-            new SetProblemReactionValidator(),
             _problemReadRepository.Object,
             _problemReactionReadRepository.Object,
             _problemReactionWriteRepository.Object
@@ -47,7 +46,11 @@ public class SetProblemReactionHandlerTests
     {
         var command = new SetProblemReactionCommand(Guid.Empty, Guid.NewGuid(), "like");
 
-        var result = await _handler.Handle(command, CancellationToken.None);
+        var result = await ValidationTestHelper.Handle(
+            command,
+            new SetProblemReactionValidator(),
+            () => _handler.Handle(command, CancellationToken.None)
+        );
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         _problemReadRepository.Verify(x => x.ExistsForAdminAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);

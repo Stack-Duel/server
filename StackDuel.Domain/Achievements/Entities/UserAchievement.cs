@@ -3,10 +3,6 @@ using StackDuel.Domain.SeedWork;
 
 namespace StackDuel.Domain.Achievements.Entities;
 
-/// <summary>
-/// Records that a user has earned a specific <see cref="AchievementDefinition"/>. Awarding one
-/// is the interesting domain event — created once per (user, definition) pair and never mutated.
-/// </summary>
 public sealed class UserAchievement : AggregateRoot
 {
     public UserAchievement(Guid userId, Guid achievementDefinitionId)

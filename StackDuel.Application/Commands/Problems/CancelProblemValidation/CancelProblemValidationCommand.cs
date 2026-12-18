@@ -4,7 +4,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Problems.CancelProblemValidation;
 
-internal sealed record CancelProblemValidationCommand(Guid ProblemId, Guid? RequestedByUserId = null)
+public sealed record CancelProblemValidationCommand(Guid ProblemId, Guid? RequestedByUserId = null)
     : ICommand,
         IAuditableCommand,
         INotFoundWhenUnauthorizedCommand

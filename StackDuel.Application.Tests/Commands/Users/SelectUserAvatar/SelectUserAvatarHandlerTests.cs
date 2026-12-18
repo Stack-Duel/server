@@ -25,7 +25,6 @@ public class SelectUserAvatarHandlerTests
         _domainEventDispatcher = new Mock<IDomainEventDispatcher>();
 
         _handler = new SelectUserAvatarHandler(
-            new SelectUserAvatarValidator(),
             _userRepository.Object,
             _userAvatarRepository.Object,
             _domainEventDispatcher.Object

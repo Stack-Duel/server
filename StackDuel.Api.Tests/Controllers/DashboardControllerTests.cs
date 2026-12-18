@@ -1,10 +1,12 @@
 using Ardalis.Result;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using StackDuel.Api.Controllers;
 using StackDuel.Application.Dashboard.Dtos;
-using StackDuel.Application.Services.Dashboard;
+using StackDuel.Application.Queries.Dashboard.GetAdminDashboardStats;
+using StackDuel.Application.Queries.Dashboard.GetMyDashboardStats;
 
 namespace StackDuel.Api.Tests.Controllers;
 
@@ -13,13 +15,13 @@ public class DashboardControllerTests
     [Fact]
     public async Task GetAdminDashboardStats_ReturnsTheServicesStats()
     {
-        Mock<IDashboardService> service = new();
-        service
-            .Setup(x => x.GetAdminDashboardStatsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetAdminDashboardStatsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<AdminDashboardStatsDto>.NotFound());
 
         ActionResult<AdminDashboardStatsDto> result = await ControllerAssert
-            .WithHttpContext(new DashboardController(service.Object, ControllerAssert.AnonymousContext()))
+            .WithHttpContext(new DashboardController(mediator.Object, ControllerAssert.AnonymousContext()))
             .GetAdminDashboardStats(CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status404NotFound, ControllerAssert.StatusCodeOf(result));
@@ -28,29 +30,29 @@ public class DashboardControllerTests
     [Fact]
     public async Task GetAdminDashboardStats_AsksForAThirtyDayNewUserWindow()
     {
-        Mock<IDashboardService> service = new();
-        service
-            .Setup(x => x.GetAdminDashboardStatsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetAdminDashboardStatsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<AdminDashboardStatsDto>.NotFound());
 
         await ControllerAssert
-            .WithHttpContext(new DashboardController(service.Object, ControllerAssert.AnonymousContext()))
+            .WithHttpContext(new DashboardController(mediator.Object, ControllerAssert.AnonymousContext()))
             .GetAdminDashboardStats(CancellationToken.None);
 
-        service.Verify(x => x.GetAdminDashboardStatsAsync(30, It.IsAny<CancellationToken>()), Times.Once);
+        mediator.Verify(x => x.Send(It.Is<GetAdminDashboardStatsQuery>(q => q.NewUsersDays == 30), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task GetMyDashboardStats_ReturnsTheServicesStatsForTheCurrentUser()
     {
         Guid userId = Guid.NewGuid();
-        Mock<IDashboardService> service = new();
-        service
-            .Setup(x => x.GetMyDashboardStatsAsync(userId, It.IsAny<CancellationToken>()))
+        Mock<IMediator> mediator = new();
+        mediator
+            .Setup(x => x.Send(It.Is<GetMyDashboardStatsQuery>(q => q.UserId == userId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new UserDashboardStatsDto(4, 3, 7)));
 
         ActionResult<UserDashboardStatsDto> result = await ControllerAssert
-            .WithHttpContext(new DashboardController(service.Object, ControllerAssert.AuthenticatedContext(userId)))
+            .WithHttpContext(new DashboardController(mediator.Object, ControllerAssert.AuthenticatedContext(userId)))
             .GetMyDashboardStats(CancellationToken.None);
 
         Assert.Equal(new UserDashboardStatsDto(4, 3, 7), ControllerAssert.ValueOf(result));
@@ -59,15 +61,15 @@ public class DashboardControllerTests
     [Fact]
     public async Task GetMyDashboardStats_IsUnauthorizedWithoutASignedInUser()
     {
-        Mock<IDashboardService> service = new();
+        Mock<IMediator> mediator = new();
 
         ActionResult<UserDashboardStatsDto> result = await ControllerAssert
-            .WithHttpContext(new DashboardController(service.Object, ControllerAssert.AnonymousContext()))
+            .WithHttpContext(new DashboardController(mediator.Object, ControllerAssert.AnonymousContext()))
             .GetMyDashboardStats(CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, ControllerAssert.StatusCodeOf(result));
-        service.Verify(
-            x => x.GetMyDashboardStatsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+        mediator.Verify(
+            x => x.Send(It.IsAny<GetMyDashboardStatsQuery>(), It.IsAny<CancellationToken>()),
             Times.Never
         );
     }

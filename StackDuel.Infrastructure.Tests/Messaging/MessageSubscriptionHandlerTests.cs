@@ -2,10 +2,12 @@ using Ardalis.Result;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using Quartz;
 using StackDuel.Application.Announcements;
 using StackDuel.Application.Commands.Games.CompleteExpiredGame;
 using StackDuel.Application.Messaging;
 using StackDuel.Application.Messaging.Messages;
+using StackDuel.Infrastructure.Jobs.Outbox;
 using StackDuel.Infrastructure.Messaging;
 
 namespace StackDuel.Infrastructure.Tests.Messaging;
@@ -15,6 +17,8 @@ public class MessageSubscriptionHandlerTests
     private readonly Mock<IGameAnnouncer> _announcer = new();
     private readonly Mock<IMediator> _mediator = new();
     private readonly Mock<IMessagePublisher> _publisher = new();
+    private readonly Mock<IScheduler> _scheduler = new();
+    private readonly Mock<ISchedulerFactory> _schedulerFactory = new();
     private readonly IServiceProvider _serviceProvider;
 
     private readonly Guid _gameId = Guid.NewGuid();
@@ -22,10 +26,13 @@ public class MessageSubscriptionHandlerTests
 
     public MessageSubscriptionHandlerTests()
     {
+        _schedulerFactory.Setup(x => x.GetScheduler(It.IsAny<CancellationToken>())).ReturnsAsync(_scheduler.Object);
+
         ServiceCollection services = new();
         services.AddSingleton(_announcer.Object);
         services.AddSingleton(_mediator.Object);
         services.AddSingleton(_publisher.Object);
+        services.AddSingleton(_schedulerFactory.Object);
         _serviceProvider = services.BuildServiceProvider();
     }
 
@@ -52,6 +59,17 @@ public class MessageSubscriptionHandlerTests
                 ),
             Times.Never
         );
+
+    [Fact]
+    public async Task OutboxMessagesAvailableMessage_TriggersTheOutboxPublisherJob()
+    {
+        await HandleAsync(new OutboxMessagesAvailableMessage());
+
+        _scheduler.Verify(
+            scheduler => scheduler.TriggerJob(OutboxMessagePublisherJob.Key, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
 
     [Fact]
     public async Task GameCreatedMessage_IsRoutedToTheAnnouncer()

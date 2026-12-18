@@ -5,11 +5,6 @@ using System.Numerics;
 
 namespace StackDuel.Domain.Achievements.Entities;
 
-/// <summary>
-/// Denormalized per-user counters that back achievement evaluation. Kept up to date incrementally
-/// by domain event handlers reacting to submissions/games/feedback, so checking a threshold-type
-/// <see cref="AchievementDefinition"/> is an O(1) comparison instead of re-aggregating history.
-/// </summary>
 public sealed class UserAchievementStats : Entity
 {
     public UserAchievementStats(Guid userId)
@@ -21,6 +16,38 @@ public sealed class UserAchievementStats : Entity
     }
 
     private UserAchievementStats() { }
+
+    public void ReplaceCalculatedValuesFrom(UserAchievementStats calculated)
+    {
+        ArgumentNullException.ThrowIfNull(calculated);
+        if (UserId != calculated.UserId)
+            throw new ArgumentException("Calculated stats must belong to the same user.", nameof(calculated));
+
+        AcceptedSolveCount = calculated.AcceptedSolveCount;
+        _solvedDifficultyMask = calculated._solvedDifficultyMask;
+        CurrentSolveStreak = calculated.CurrentSolveStreak;
+        LongestSolveStreak = calculated.LongestSolveStreak;
+        LastSolveDateUtc = calculated.LastSolveDateUtc;
+        GamesPlayed = calculated.GamesPlayed;
+        GamesWon = calculated.GamesWon;
+        GamesLost = calculated.GamesLost;
+        GamesDrawn = calculated.GamesDrawn;
+        CurrentWinStreak = calculated.CurrentWinStreak;
+        LongestWinStreak = calculated.LongestWinStreak;
+        BugReportsSubmitted = calculated.BugReportsSubmitted;
+
+        ReplaceLanguagesWith(calculated._languages);
+    }
+
+    private void ReplaceLanguagesWith(IReadOnlyCollection<UserAchievementStatLanguage> calculatedLanguages)
+    {
+        HashSet<Guid> calculatedLanguageIds = [.. calculatedLanguages.Select(language => language.LanguageId)];
+
+        _languages.RemoveAll(language => !calculatedLanguageIds.Contains(language.LanguageId));
+
+        foreach (Guid languageId in calculatedLanguageIds)
+            RecordLanguageUsed(languageId);
+    }
 
     public void RecordAcceptedSolve(DifficultyTier difficulty, DateOnly solvedOnUtc)
     {
@@ -57,12 +84,13 @@ public sealed class UserAchievementStats : Entity
             case GameOutcome.Drawn:
                 GamesDrawn++;
                 break;
+            case GameOutcome.Solo:
+                break;
         }
     }
 
     public void RecordBugReport() => BugReportsSubmitted++;
 
-    /// <summary>Reads the value of a named stat, for the generic threshold evaluator.</summary>
     public int GetStatValue(AchievementStat stat) =>
         stat switch
         {
@@ -77,14 +105,20 @@ public sealed class UserAchievementStats : Entity
             _ => throw new ArgumentOutOfRangeException(nameof(stat), stat, null),
         };
 
+    public int SolveStreakActiveOn(DateOnly todayUtc) =>
+        LastSolveDateUtc.HasValue && LastSolveDateUtc.Value >= todayUtc.AddDays(-1) ? CurrentSolveStreak : 0;
+
+    public void ExpireSolveStreakNotActiveOn(DateOnly todayUtc) => CurrentSolveStreak = SolveStreakActiveOn(todayUtc);
+
     private void UpdateSolveStreak(DateOnly solvedOnUtc)
     {
-        if (LastSolveDateUtc is { } last)
+        if (LastSolveDateUtc.HasValue)
         {
-            if (solvedOnUtc <= last)
+            DateOnly lastSolve = LastSolveDateUtc.Value;
+            if (solvedOnUtc <= lastSolve)
                 return;
 
-            CurrentSolveStreak = solvedOnUtc == last.AddDays(1) ? CurrentSolveStreak + 1 : 1;
+            CurrentSolveStreak = solvedOnUtc == lastSolve.AddDays(1) ? CurrentSolveStreak + 1 : 1;
         }
         else
         {

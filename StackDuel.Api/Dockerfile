@@ -18,15 +18,27 @@ COPY ["StackDuel.Api/StackDuel.Api.csproj","StackDuel.Api/"]
 COPY ["StackDuel.Application/StackDuel.Application.csproj","StackDuel.Application/"]
 COPY ["StackDuel.Domain/StackDuel.Domain.csproj","StackDuel.Domain/"]
 COPY ["StackDuel.Infrastructure/StackDuel.Infrastructure.csproj","StackDuel.Infrastructure/"]
+COPY ["StackDuel.Data/StackDuel.Data.csproj","StackDuel.Data/"]
 RUN dotnet restore "./StackDuel.Api/StackDuel.Api.csproj"
+RUN dotnet restore "./StackDuel.Data/StackDuel.Data.csproj"
 COPY . .
 WORKDIR "/src/StackDuel.Api"
-RUN dotnet build "./StackDuel.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 # This stage is used to publish the service project to be copied to the final stage
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
 RUN dotnet publish "./StackDuel.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+
+FROM build AS publish-migrator
+ARG BUILD_CONFIGURATION=Release
+WORKDIR "/src/StackDuel.Data"
+RUN dotnet publish "./StackDuel.Data.csproj" -c $BUILD_CONFIGURATION -o /app/publish-migrator /p:UseAppHost=false
+
+FROM base AS migrator
+WORKDIR /app
+COPY --from=publish-migrator /app/publish-migrator .
+ENV NO_COLOR=1
+ENTRYPOINT ["dotnet", "stackduel-data.dll"]
 
 # This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
 FROM base AS final

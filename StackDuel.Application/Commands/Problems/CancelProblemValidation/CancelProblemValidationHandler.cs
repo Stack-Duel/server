@@ -10,13 +10,12 @@ using StackDuel.Domain.ProblemValidation.Entities;
 namespace StackDuel.Application.Commands.Problems.CancelProblemValidation;
 
 internal sealed class CancelProblemValidationHandler(
-    IValidator<CancelProblemValidationCommand> validator,
     IProblemRepository problemRepository,
     IProblemValidationJobRepository problemValidationJobRepository,
     IProblemValidationConcurrencyGuard concurrencyGuard
-) : AbstractCommandHandler<CancelProblemValidationCommand>(validator)
+) : ICommandHandler<CancelProblemValidationCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         CancelProblemValidationCommand request,
         CancellationToken cancellationToken
     ) =>

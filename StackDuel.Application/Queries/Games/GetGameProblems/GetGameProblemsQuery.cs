@@ -3,5 +3,5 @@ using StackDuel.Application.Queries;
 
 namespace StackDuel.Application.Queries.Games.GetGameProblems;
 
-internal sealed record GetGameProblemsQuery(Guid GameId, Guid RequestedByUserId)
+public sealed record GetGameProblemsQuery(Guid GameId, Guid RequestedByUserId)
     : IQuery<IReadOnlyList<GameProblemHistoryDto>>;

@@ -13,7 +13,7 @@ public sealed record SampleTestCaseDto(
     string ExpectedOutputValueType
 );
 
-internal sealed record SetProblemSampleTestCasesCommand(
+public sealed record SetProblemSampleTestCasesCommand(
     Guid ProblemId,
     IReadOnlyList<SampleTestCaseDto> TestCases,
     Guid? RequestedByUserId = null

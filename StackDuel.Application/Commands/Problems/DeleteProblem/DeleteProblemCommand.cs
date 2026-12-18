@@ -4,7 +4,7 @@ using StackDuel.Application.Commands;
 
 namespace StackDuel.Application.Commands.Problems.DeleteProblem;
 
-internal sealed record DeleteProblemCommand(Guid ProblemId, string ConfirmationTitle, Guid? RequestedByUserId = null)
+public sealed record DeleteProblemCommand(Guid ProblemId, string ConfirmationTitle, Guid? RequestedByUserId = null)
     : ICommand,
         IAuditableCommand,
         INotFoundWhenUnauthorizedCommand

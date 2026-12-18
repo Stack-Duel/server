@@ -1,13 +1,22 @@
 using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using StackDuel.Api.Attributes;
 using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.FeatureFlags;
 using StackDuel.Application;
+using StackDuel.Application.Commands.FeatureFlags.CreateFeatureFlag;
+using StackDuel.Application.Commands.FeatureFlags.RemoveFeatureFlagGroupOverride;
+using StackDuel.Application.Commands.FeatureFlags.RemoveFeatureFlagUserOverride;
+using StackDuel.Application.Commands.FeatureFlags.SetFeatureFlagGroupOverride;
+using StackDuel.Application.Commands.FeatureFlags.SetFeatureFlagUserOverride;
+using StackDuel.Application.Commands.FeatureFlags.UpdateFeatureFlagDefault;
+using StackDuel.Application.Commands.FeatureFlags.UpdateFeatureFlagRollout;
 using StackDuel.Application.FeatureFlags.Dtos;
-using StackDuel.Application.Services.FeatureFlags;
+using StackDuel.Application.Queries.FeatureFlags.GetFeatureFlagByKey;
+using StackDuel.Application.Queries.FeatureFlags.GetFeatureFlags;
 using StackDuel.Domain.Authorization.Rbac;
 
 namespace StackDuel.Api.Controllers;
@@ -15,7 +24,7 @@ namespace StackDuel.Api.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/feature-flag")]
 [EnableRateLimiting(WellKnownPolicies.General)]
-public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagAdminService adminService)
+public sealed class FeatureFlagController(UserContext userContext, IMediator mediator)
     : ControllerBase
 {
     [HttpGet]
@@ -29,7 +38,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IReadOnlyList<FeatureFlagAdminDto>>> GetAdminFlags(
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await adminService.GetAllAsync(cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new GetFeatureFlagsQuery(), cancellationToken));
 
     [HttpGet("admin/{key}")]
     [RequireUser]
@@ -40,7 +49,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
     public async Task<ActionResult<FeatureFlagAdminDto>> GetAdminFlag(
         string key,
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await adminService.GetByKeyAsync(key, cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new GetFeatureFlagByKeyQuery(key), cancellationToken));
 
     [HttpPost("admin")]
     [RequireUser]
@@ -53,11 +62,13 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
         CancellationToken cancellationToken
     ) =>
         this.ToActionResult(
-            await adminService.CreateAsync(
-                request.Key,
-                request.Name,
-                request.Description,
-                request.DefaultEnabled,
+            await mediator.Send(
+                    new CreateFeatureFlagCommand(
+                    request.Key,
+                    request.Name,
+                    request.Description,
+                    request.DefaultEnabled
+                    ),
                 cancellationToken
             )
         );
@@ -73,7 +84,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
         Guid id,
         [FromBody] UpdateFeatureFlagDefaultRequest request,
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await adminService.UpdateDefaultAsync(id, request.DefaultEnabled, cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new UpdateFeatureFlagDefaultCommand(id, request.DefaultEnabled), cancellationToken));
 
     [HttpPut("admin/{id:guid}/rollout")]
     [RequireUser]
@@ -86,7 +97,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
         Guid id,
         [FromBody] UpdateFeatureFlagRolloutRequest request,
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await adminService.UpdateRolloutAsync(id, request.RolloutPercentage, cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new UpdateFeatureFlagRolloutCommand(id, request.RolloutPercentage), cancellationToken));
 
     [HttpPut("admin/{id:guid}/user-overrides/{userId:guid}")]
     [RequireUser]
@@ -100,7 +111,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
         Guid userId,
         [FromBody] SetFeatureFlagOverrideRequest request,
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await adminService.SetUserOverrideAsync(id, userId, request.Effect, cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new SetFeatureFlagUserOverrideCommand(id, userId, request.Effect), cancellationToken));
 
     [HttpDelete("admin/{id:guid}/user-overrides/{userId:guid}")]
     [RequireUser]
@@ -109,7 +120,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> RemoveUserOverride(Guid id, Guid userId, CancellationToken cancellationToken) =>
-        this.ToActionResult(await adminService.RemoveUserOverrideAsync(id, userId, cancellationToken));
+        this.ToActionResult(await mediator.Send(new RemoveFeatureFlagUserOverrideCommand(id, userId), cancellationToken));
 
     [HttpPut("admin/{id:guid}/group-overrides/{groupId:guid}")]
     [RequireUser]
@@ -123,7 +134,7 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
         Guid groupId,
         [FromBody] SetFeatureFlagOverrideRequest request,
         CancellationToken cancellationToken
-    ) => this.ToActionResult(await adminService.SetGroupOverrideAsync(id, groupId, request.Effect, cancellationToken));
+    ) => this.ToActionResult(await mediator.Send(new SetFeatureFlagGroupOverrideCommand(id, groupId, request.Effect), cancellationToken));
 
     [HttpDelete("admin/{id:guid}/group-overrides/{groupId:guid}")]
     [RequireUser]
@@ -132,5 +143,5 @@ public sealed class FeatureFlagController(UserContext userContext, IFeatureFlagA
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> RemoveGroupOverride(Guid id, Guid groupId, CancellationToken cancellationToken) =>
-        this.ToActionResult(await adminService.RemoveGroupOverrideAsync(id, groupId, cancellationToken));
+        this.ToActionResult(await mediator.Send(new RemoveFeatureFlagGroupOverrideCommand(id, groupId), cancellationToken));
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Npgsql;
 using StackDuel.Domain.Achievements.Entities;
 using StackDuel.Domain.Audit.Entities;
 using StackDuel.Domain.Authorization.Rbac.Entities;
@@ -31,6 +32,8 @@ namespace StackDuel.Infrastructure.Persistence;
 
 internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> options) : DbContext(options)
 {
+    private const string OutboxEventAggregateConstraintName = "AK_outbox_messages_event_aggregate";
+
     public DbSet<AdditionalFileBundle> AdditionalFileBundles { get; init; }
 
     public DbSet<AchievementDefinition> AchievementDefinitions { get; init; }
@@ -40,6 +43,12 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
     public DbSet<UserAchievementStats> UserAchievementStats { get; init; }
 
     public DbSet<UserAchievementStatLanguage> UserAchievementStatLanguages { get; init; }
+
+    public DbSet<AchievementEventReceipt> AchievementEventReceipts { get; init; }
+
+    public DbSet<OutboxMessage> OutboxMessages { get; init; }
+
+    public DbSet<OutboxEventType> OutboxEventTypes { get; init; }
 
     public DbSet<Campaign> Campaigns { get; init; }
 
@@ -136,6 +145,43 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
     public DbSet<Judge0StepConfiguration> Judge0StepConfigurations { get; init; }
     public DbSet<AssertStepConfiguration> AssertStepConfigurations { get; init; }
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        AddStatsOutboxMessages();
+
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException exception) when (IsOutboxDuplicateKeyViolation(exception))
+        {
+            if (!DiscardAlreadyPersistedOutboxMessages())
+                throw;
+
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+    }
+
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await AddStatsOutboxMessagesAsync(cancellationToken);
+
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsOutboxDuplicateKeyViolation(exception))
+        {
+            if (!await DiscardAlreadyPersistedOutboxMessagesAsync(cancellationToken))
+                throw;
+
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(
@@ -154,6 +200,216 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
             .HasQueryFilter(version => version.Status == LanguageVersionStatus.Active);
     }
 
+    private List<OutboxMessageDraft> GetStatsOutboxMessages() => ChangeTracker
+        .Entries<AggregateRoot>()
+        .SelectMany(entry => entry.Entity.DomainEvents.Select(StatsOutboxMessageFactory.Create))
+        .OfType<OutboxMessageDraft>()
+        .ToList();
+
+    private void AddStatsOutboxMessages()
+    {
+        List<OutboxMessageDraft> drafts = GetStatsOutboxMessages();
+        if (drafts.Count == 0)
+            return;
+
+        Dictionary<string, Guid> eventTypeIds = ResolveEventTypeIds(drafts);
+        List<OutboxMessage> candidates = [.. drafts.Select(draft => ToOutboxMessage(draft, eventTypeIds))];
+        HashSet<OutboxEventAggregateKey> existing = GetExistingOutboxKeys(candidates);
+        foreach (OutboxMessage candidate in candidates)
+        {
+            var key = new OutboxEventAggregateKey(
+                candidate.EventTypeId,
+                candidate.AggregateType,
+                candidate.AggregateId
+            );
+            if (existing.Add(key))
+                OutboxMessages.Add(candidate);
+        }
+    }
+
+    private async Task AddStatsOutboxMessagesAsync(CancellationToken cancellationToken)
+    {
+        List<OutboxMessageDraft> drafts = GetStatsOutboxMessages();
+        if (drafts.Count == 0)
+            return;
+
+        IReadOnlyDictionary<string, Guid> eventTypeIds = await ResolveEventTypeIdsAsync(drafts, cancellationToken);
+        List<OutboxMessage> candidates = [.. drafts.Select(draft => ToOutboxMessage(draft, eventTypeIds))];
+        HashSet<OutboxEventAggregateKey> existing = await GetExistingOutboxKeysAsync(candidates, cancellationToken);
+        foreach (OutboxMessage candidate in candidates)
+        {
+            var key = new OutboxEventAggregateKey(
+                candidate.EventTypeId,
+                candidate.AggregateType,
+                candidate.AggregateId
+            );
+            if (existing.Add(key))
+                OutboxMessages.Add(candidate);
+        }
+    }
+
+    private Dictionary<string, Guid> ResolveEventTypeIds(IReadOnlyCollection<OutboxMessageDraft> drafts)
+    {
+        string[] codes = drafts.Select(draft => draft.EventTypeCode).Distinct().ToArray();
+        Dictionary<string, Guid> ids = OutboxEventTypes
+            .Where(eventType => codes.Contains(eventType.Code))
+            .ToDictionary(eventType => eventType.Code, eventType => eventType.Id, StringComparer.Ordinal);
+        EnsureEventTypesExist(codes, ids);
+        return ids;
+    }
+
+    private async Task<IReadOnlyDictionary<string, Guid>> ResolveEventTypeIdsAsync(
+        IReadOnlyCollection<OutboxMessageDraft> drafts,
+        CancellationToken cancellationToken
+    )
+    {
+        string[] codes = drafts.Select(draft => draft.EventTypeCode).Distinct().ToArray();
+        Dictionary<string, Guid> ids = await OutboxEventTypes
+            .Where(eventType => codes.Contains(eventType.Code))
+            .ToDictionaryAsync(eventType => eventType.Code, eventType => eventType.Id, cancellationToken);
+        EnsureEventTypesExist(codes, ids);
+        return ids;
+    }
+
+    private static void EnsureEventTypesExist(string[] codes, Dictionary<string, Guid> ids)
+    {
+        string[] missing = codes.Where(code => !ids.ContainsKey(code)).ToArray();
+        if (missing.Length > 0)
+            throw new InvalidOperationException(
+                $"Outbox event type(s) are missing from public.event_types: {string.Join(", ", missing)}. Apply the schema scripts before accepting these events."
+            );
+    }
+
+    private static OutboxMessage ToOutboxMessage(
+        OutboxMessageDraft draft,
+        IReadOnlyDictionary<string, Guid> eventTypeIds
+    ) => new(
+        eventTypeIds[draft.EventTypeCode],
+        draft.AggregateType,
+        draft.AggregateId,
+        draft.Payload,
+        draft.OccurredAt
+    );
+
+    private static HashSet<OutboxEventAggregateKey> KeysOf(IEnumerable<OutboxMessage> messages) =>
+        [.. messages.Select(message => new OutboxEventAggregateKey(
+            message.EventTypeId,
+            message.AggregateType,
+            message.AggregateId
+        ))];
+
+    private IQueryable<OutboxMessage> PersistedMessagesForAggregatesOf(IReadOnlyCollection<OutboxMessage> candidates)
+    {
+        Guid[] aggregateIds = [.. candidates.Select(message => message.AggregateId).Distinct()];
+
+        return OutboxMessages.AsNoTracking().Where(message => aggregateIds.Contains(message.AggregateId));
+    }
+
+    private HashSet<OutboxEventAggregateKey> QueryPersistedOutboxKeys(IReadOnlyCollection<OutboxMessage> candidates)
+    {
+        HashSet<OutboxEventAggregateKey> candidateKeys = KeysOf(candidates);
+
+        return
+        [
+            .. PersistedMessagesForAggregatesOf(candidates)
+                .AsEnumerable()
+                .Select(message => new OutboxEventAggregateKey(
+                    message.EventTypeId,
+                    message.AggregateType,
+                    message.AggregateId
+                ))
+                .Where(candidateKeys.Contains),
+        ];
+    }
+
+    private async Task<HashSet<OutboxEventAggregateKey>> QueryPersistedOutboxKeysAsync(
+        IReadOnlyCollection<OutboxMessage> candidates,
+        CancellationToken cancellationToken
+    )
+    {
+        HashSet<OutboxEventAggregateKey> candidateKeys = KeysOf(candidates);
+        List<OutboxMessage> persisted = await PersistedMessagesForAggregatesOf(candidates)
+            .ToListAsync(cancellationToken);
+
+        return
+        [
+            .. persisted
+                .Select(message => new OutboxEventAggregateKey(
+                    message.EventTypeId,
+                    message.AggregateType,
+                    message.AggregateId
+                ))
+                .Where(candidateKeys.Contains),
+        ];
+    }
+
+    private HashSet<OutboxEventAggregateKey> GetExistingOutboxKeys(IReadOnlyCollection<OutboxMessage> candidates)
+    {
+        HashSet<OutboxEventAggregateKey> existing = QueryPersistedOutboxKeys(candidates);
+        existing.UnionWith(KeysOf(OutboxMessages.Local).Intersect(KeysOf(candidates)));
+
+        return existing;
+    }
+
+    private async Task<HashSet<OutboxEventAggregateKey>> GetExistingOutboxKeysAsync(
+        IReadOnlyCollection<OutboxMessage> candidates,
+        CancellationToken cancellationToken
+    )
+    {
+        HashSet<OutboxEventAggregateKey> existing = await QueryPersistedOutboxKeysAsync(candidates, cancellationToken);
+        existing.UnionWith(KeysOf(OutboxMessages.Local).Intersect(KeysOf(candidates)));
+
+        return existing;
+    }
+
+    private static bool IsOutboxDuplicateKeyViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgresException
+        && postgresException.ConstraintName == OutboxEventAggregateConstraintName;
+
+    private bool DiscardAlreadyPersistedOutboxMessages()
+    {
+        OutboxMessage[] pending = GetPendingOutboxMessages();
+        if (pending.Length == 0)
+            return false;
+
+        return DetachPersisted(pending, QueryPersistedOutboxKeys(pending));
+    }
+
+    private async Task<bool> DiscardAlreadyPersistedOutboxMessagesAsync(CancellationToken cancellationToken)
+    {
+        OutboxMessage[] pending = GetPendingOutboxMessages();
+        if (pending.Length == 0)
+            return false;
+
+        return DetachPersisted(pending, await QueryPersistedOutboxKeysAsync(pending, cancellationToken));
+    }
+
+    private OutboxMessage[] GetPendingOutboxMessages() =>
+        [.. OutboxMessages.Local.Where(message => Entry(message).State == EntityState.Added)];
+
+    private bool DetachPersisted(
+        IReadOnlyCollection<OutboxMessage> pending,
+        HashSet<OutboxEventAggregateKey> persistedKeys
+    )
+    {
+        int detachedCount = 0;
+
+        foreach (OutboxMessage message in pending)
+        {
+            if (
+                !persistedKeys.Contains(
+                    new OutboxEventAggregateKey(message.EventTypeId, message.AggregateType, message.AggregateId)
+                )
+            )
+                continue;
+
+            Entry(message).State = EntityState.Detached;
+            detachedCount++;
+        }
+
+        return detachedCount > 0;
+    }
+
     private static void MarkDomainAssignedIdentifiersAsNotStoreGenerated(ModelBuilder modelBuilder)
     {
         IEnumerable<IMutableProperty> domainAssignedKeyProperties = modelBuilder
@@ -170,3 +426,4 @@ internal sealed class StackDuelDbContext(DbContextOptions<StackDuelDbContext> op
         }
     }
 }
+internal readonly record struct OutboxEventAggregateKey(Guid EventTypeId, string AggregateType, Guid AggregateId);

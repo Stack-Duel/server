@@ -1,9 +1,11 @@
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Quartz;
 using StackDuel.Application.Announcements;
 using StackDuel.Application.Commands.Games.CompleteExpiredGame;
 using StackDuel.Application.Messaging;
 using StackDuel.Application.Messaging.Messages;
+using StackDuel.Infrastructure.Jobs.Outbox;
 using StackDuel.Infrastructure.Jobs.ProblemValidation;
 using StackDuel.Infrastructure.Jobs.Submissions;
 using StackDuel.Infrastructure.Jobs.TestCaseGeneration;
@@ -54,7 +56,28 @@ internal static class MessageSubscriptions
                 HandleGameTimeExpiredAsync,
                 usesDelayedExchange: true
             ),
+            MessageSubscription.For<OutboxMessagesAvailableMessage>(
+                (serviceProvider, _, cancellationToken) =>
+                    TriggerOutboxMessagePublisherJobAsync(serviceProvider, cancellationToken)
+            ),
+            MessageSubscription.For<OutboxEventMessage>(
+                (serviceProvider, message, cancellationToken) =>
+                    serviceProvider
+                        .GetRequiredService<AchievementEventProcessor>()
+                        .ProcessAsync(message, cancellationToken)
+            ),
         ];
+
+    private static async Task TriggerOutboxMessagePublisherJobAsync(
+        IServiceProvider serviceProvider,
+        CancellationToken cancellationToken
+    )
+    {
+        var schedulerFactory = serviceProvider.GetRequiredService<ISchedulerFactory>();
+        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
+
+        await scheduler.TriggerJob(OutboxMessagePublisherJob.Key, cancellationToken);
+    }
 
     /// <summary>
     /// A game-expiry message can arrive before the game has actually expired, in which case the

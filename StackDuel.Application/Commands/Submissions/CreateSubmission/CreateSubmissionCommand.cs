@@ -4,7 +4,7 @@ namespace StackDuel.Application.Commands.Submissions.CreateSubmission;
 
 using StackDuel.Application.Submissions.Dtos;
 
-internal sealed record CreateSubmissionCommand(
+public sealed record CreateSubmissionCommand(
     Guid ProblemSetupId,
     SubmissionType Type,
     string Code,

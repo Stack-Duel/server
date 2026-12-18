@@ -1,3 +1,4 @@
+using StackDuel.Application.Achievements.Dtos;
 using StackDuel.Application.Submissions.Dtos;
 using StackDuel.Domain.Submissions.Enums;
 
@@ -48,12 +49,15 @@ public sealed record UserProfileDto(
     IReadOnlyList<ProfileSubmissionDto>? RecentSubmissions,
     IReadOnlyList<SubmissionDayCountDto>? SubmissionCalendar = null,
     DateOnly? SubmissionCalendarRangeStart = null,
-    DateOnly? SubmissionCalendarRangeEnd = null
+    DateOnly? SubmissionCalendarRangeEnd = null,
+    UserStatsDto? Stats = null,
+    IReadOnlyList<EarnedAchievementDto>? Achievements = null
 );
 
 public sealed record UserGameStatsDto(
     Guid Id,
     string Username,
     bool IsOwnProfile,
-    IReadOnlyList<GameModeStatDto>? GameModeStats
+    IReadOnlyList<GameModeStatDto>? GameModeStats,
+    UserStatsDto? Stats = null
 );

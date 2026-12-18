@@ -9,8 +9,26 @@ using StackDuel.Api.RateLimiting;
 using StackDuel.Api.Requests.Campaign;
 using StackDuel.Application;
 using StackDuel.Application.Campaigns.Dtos;
+using StackDuel.Application.Commands.Campaigns.AddCampaignModule;
+using StackDuel.Application.Commands.Campaigns.AddCampaignUnit;
+using StackDuel.Application.Commands.Campaigns.ArchiveCampaign;
+using StackDuel.Application.Commands.Campaigns.CompleteUnit;
+using StackDuel.Application.Commands.Campaigns.CreateCampaign;
+using StackDuel.Application.Commands.Campaigns.EnrollInCampaign;
+using StackDuel.Application.Commands.Campaigns.PublishCampaign;
+using StackDuel.Application.Commands.Campaigns.SetCampaignPrerequisites;
+using StackDuel.Application.Commands.Campaigns.SetUnitProblems;
+using StackDuel.Application.Commands.Campaigns.UpdateCampaignDetails;
+using StackDuel.Application.Commands.Campaigns.UpdateCampaignModule;
+using StackDuel.Application.Commands.Campaigns.UpdateCampaignUnit;
 using StackDuel.Application.Pagination;
-using StackDuel.Application.Services.Campaigns;
+using StackDuel.Application.Queries.Campaigns.GetAdminCampaignDetail;
+using StackDuel.Application.Queries.Campaigns.GetAdminCampaignsPageable;
+using StackDuel.Application.Queries.Campaigns.GetCampaignBySlug;
+using StackDuel.Application.Queries.Campaigns.GetCampaignPath;
+using StackDuel.Application.Queries.Campaigns.GetMyCampaignProgress;
+using StackDuel.Application.Queries.Campaigns.GetMyEnrollments;
+using StackDuel.Application.Queries.Campaigns.GetMyLearningStats;
 using StackDuel.Domain.Authorization.Rbac;
 
 namespace StackDuel.Api.Controllers;
@@ -19,7 +37,7 @@ namespace StackDuel.Api.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [EnableRateLimiting(WellKnownPolicies.General)]
 [RequireFeature(WellKnownFeatures.Campaigns)]
-public sealed class CampaignController(ICampaignService campaignService, UserContext userContext) : ControllerBase
+public sealed class CampaignController(IMediator mediator, UserContext userContext) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -27,7 +45,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await campaignService.GetCampaignPathAsync(cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetCampaignPathQuery(), cancellationToken));
     }
 
     [HttpGet("{slug}")]
@@ -35,7 +53,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CampaignDto>> GetCampaignBySlug(string slug, CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await campaignService.GetCampaignBySlugAsync(slug, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetCampaignBySlugQuery(slug), cancellationToken));
     }
 
     [HttpGet("progress")]
@@ -49,7 +67,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
         if (userContext.User is null)
             return this.ToActionResult(Result.Unauthorized());
 
-        return this.ToActionResult(await campaignService.GetMyEnrollmentsAsync(userContext.User.Id, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetMyEnrollmentsQuery(userContext.User.Id), cancellationToken));
     }
 
     [HttpGet("stats")]
@@ -62,7 +80,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await campaignService.GetMyLearningStatsAsync(userContext.User.Id, cancellationToken)
+            await mediator.Send(new GetMyLearningStatsQuery(userContext.User.Id), cancellationToken)
         );
     }
 
@@ -80,7 +98,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await campaignService.GetMyCampaignProgressAsync(campaignId, userContext.User.Id, cancellationToken)
+            await mediator.Send(new GetMyCampaignProgressQuery(campaignId, userContext.User.Id), cancellationToken)
         );
     }
 
@@ -96,7 +114,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await campaignService.EnrollInCampaignAsync(campaignId, userContext.User.Id, cancellationToken)
+            await mediator.Send(new EnrollInCampaignCommand(campaignId, userContext.User.Id), cancellationToken)
         );
     }
 
@@ -111,7 +129,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
             return this.ToActionResult(Result.Unauthorized());
 
         return this.ToActionResult(
-            await campaignService.CompleteUnitAsync(unitId, userContext.User.Id, cancellationToken)
+            await mediator.Send(new CompleteUnitCommand(unitId, userContext.User.Id), cancellationToken)
         );
     }
 
@@ -127,14 +145,16 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.GetAdminCampaignsPageableAsync(
-                new PaginationRequest
-                {
-                    Page = query.Page,
-                    Size = query.Size,
-                    Timestamp = query.Timestamp,
-                },
-                query.Search,
+            await mediator.Send(
+                    new GetAdminCampaignsPageableQuery(
+                    new PaginationRequest
+                    {
+                        Page = query.Page,
+                        Size = query.Size,
+                        Timestamp = query.Timestamp,
+                    },
+                    query.Search
+                    ),
                 cancellationToken
             )
         );
@@ -152,7 +172,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
         CancellationToken cancellationToken
     )
     {
-        return this.ToActionResult(await campaignService.GetAdminCampaignDetailAsync(campaignId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new GetAdminCampaignDetailQuery(campaignId), cancellationToken));
     }
 
     [HttpPost("admin")]
@@ -168,10 +188,12 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.CreateCampaignAsync(
-                request.Title,
-                request.Description,
-                request.Difficulty,
+            await mediator.Send(
+                    new CreateCampaignCommand(
+                    request.Title,
+                    request.Description,
+                    request.Difficulty
+                    ),
                 cancellationToken
             )
         );
@@ -192,12 +214,14 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.UpdateCampaignDetailsAsync(
-                campaignId,
-                request.Title,
-                request.Description,
-                request.Difficulty,
-                request.IconKey,
+            await mediator.Send(
+                    new UpdateCampaignDetailsCommand(
+                    campaignId,
+                    request.Title,
+                    request.Description,
+                    request.Difficulty,
+                    request.IconKey
+                    ),
                 cancellationToken
             )
         );
@@ -213,7 +237,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<Unit>> PublishCampaign(Guid campaignId, CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await campaignService.PublishCampaignAsync(campaignId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new PublishCampaignCommand(campaignId), cancellationToken));
     }
 
     [HttpPost("admin/{campaignId:guid}/archive")]
@@ -226,7 +250,7 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<Unit>> ArchiveCampaign(Guid campaignId, CancellationToken cancellationToken)
     {
-        return this.ToActionResult(await campaignService.ArchiveCampaignAsync(campaignId, cancellationToken));
+        return this.ToActionResult(await mediator.Send(new ArchiveCampaignCommand(campaignId), cancellationToken));
     }
 
     [HttpPut("admin/{campaignId:guid}/prerequisites")]
@@ -244,9 +268,11 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.SetCampaignPrerequisitesAsync(
-                campaignId,
-                request.RequiredCampaignIds,
+            await mediator.Send(
+                    new SetCampaignPrerequisitesCommand(
+                    campaignId,
+                    request.RequiredCampaignIds
+                    ),
                 cancellationToken
             )
         );
@@ -267,10 +293,12 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.AddCampaignModuleAsync(
-                campaignId,
-                request.Title,
-                request.Description,
+            await mediator.Send(
+                    new AddCampaignModuleCommand(
+                    campaignId,
+                    request.Title,
+                    request.Description
+                    ),
                 cancellationToken
             )
         );
@@ -292,11 +320,13 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.UpdateCampaignModuleAsync(
-                campaignId,
-                moduleId,
-                request.Title,
-                request.Description,
+            await mediator.Send(
+                    new UpdateCampaignModuleCommand(
+                    campaignId,
+                    moduleId,
+                    request.Title,
+                    request.Description
+                    ),
                 cancellationToken
             )
         );
@@ -318,13 +348,15 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.AddCampaignUnitAsync(
-                campaignId,
-                moduleId,
-                request.Title,
-                request.Content,
-                request.UnitType,
-                request.EstimatedMinutes,
+            await mediator.Send(
+                    new AddCampaignUnitCommand(
+                    campaignId,
+                    moduleId,
+                    request.Title,
+                    request.Content,
+                    request.UnitType,
+                    request.EstimatedMinutes
+                    ),
                 cancellationToken
             )
         );
@@ -347,14 +379,16 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.UpdateCampaignUnitAsync(
-                campaignId,
-                moduleId,
-                unitId,
-                request.Title,
-                request.Content,
-                request.UnitType,
-                request.EstimatedMinutes,
+            await mediator.Send(
+                    new UpdateCampaignUnitCommand(
+                    campaignId,
+                    moduleId,
+                    unitId,
+                    request.Title,
+                    request.Content,
+                    request.UnitType,
+                    request.EstimatedMinutes
+                    ),
                 cancellationToken
             )
         );
@@ -377,11 +411,13 @@ public sealed class CampaignController(ICampaignService campaignService, UserCon
     )
     {
         return this.ToActionResult(
-            await campaignService.SetUnitProblemsAsync(
-                campaignId,
-                moduleId,
-                unitId,
-                request.ProblemIds,
+            await mediator.Send(
+                    new SetUnitProblemsCommand(
+                    campaignId,
+                    moduleId,
+                    unitId,
+                    request.ProblemIds
+                    ),
                 cancellationToken
             )
         );

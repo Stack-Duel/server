@@ -272,6 +272,113 @@ public class UserAchievementStatsTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => stats.GetStatValue((AchievementStat)999));
     }
+
+    [Fact]
+    public void ReplaceCalculatedValuesFrom_DropsLanguagesTheRebuildNoLongerProduces()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid keptLanguage = Guid.NewGuid();
+        Guid staleLanguage = Guid.NewGuid();
+
+        UserAchievementStats stats = new(userId);
+        stats.RecordLanguageUsed(keptLanguage);
+        stats.RecordLanguageUsed(staleLanguage);
+
+        UserAchievementStats calculated = new(userId);
+        calculated.RecordLanguageUsed(keptLanguage);
+
+        stats.ReplaceCalculatedValuesFrom(calculated);
+
+        Assert.Equal(1, stats.DistinctLanguagesUsed);
+        Assert.Equal([keptLanguage], stats.Languages.Select(language => language.LanguageId));
+    }
+
+    [Fact]
+    public void ReplaceCalculatedValuesFrom_KeepsTheLanguagesTheRebuildStillProduces()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid languageId = Guid.NewGuid();
+
+        UserAchievementStats stats = new(userId);
+        stats.RecordLanguageUsed(languageId);
+
+        UserAchievementStats calculated = new(userId);
+        calculated.RecordLanguageUsed(languageId);
+        calculated.RecordLanguageUsed(Guid.NewGuid());
+
+        stats.ReplaceCalculatedValuesFrom(calculated);
+
+        Assert.Equal(2, stats.DistinctLanguagesUsed);
+        Assert.Contains(stats.Languages, language => language.LanguageId == languageId);
+    }
+
+    [Fact]
+    public void ReplaceCalculatedValuesFrom_ForAnotherUser_Throws()
+    {
+        UserAchievementStats stats = CreateStats();
+
+        Assert.Throws<ArgumentException>(() => stats.ReplaceCalculatedValuesFrom(CreateStats()));
+    }
+
+    [Fact]
+    public void SolveStreakActiveOn_SolvedToday_ReportsTheStoredStreak()
+    {
+        UserAchievementStats stats = CreateStats();
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1);
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1.AddDays(1));
+
+        Assert.Equal(2, stats.SolveStreakActiveOn(Day1.AddDays(1)));
+    }
+
+    [Fact]
+    public void SolveStreakActiveOn_SolvedYesterday_StillReportsTheStoredStreak()
+    {
+        UserAchievementStats stats = CreateStats();
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1);
+
+        Assert.Equal(1, stats.SolveStreakActiveOn(Day1.AddDays(1)));
+    }
+
+    [Fact]
+    public void SolveStreakActiveOn_LastSolveOlderThanYesterday_ReportsZero()
+    {
+        UserAchievementStats stats = CreateStats();
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1);
+
+        Assert.Equal(0, stats.SolveStreakActiveOn(Day1.AddDays(2)));
+    }
+
+    [Fact]
+    public void SolveStreakActiveOn_NeverSolved_ReportsZero()
+    {
+        Assert.Equal(0, CreateStats().SolveStreakActiveOn(Day1));
+    }
+
+    [Fact]
+    public void ExpireSolveStreakNotActiveOn_StaleStreak_ResetsCurrentButKeepsLongest()
+    {
+        UserAchievementStats stats = CreateStats();
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1);
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1.AddDays(1));
+
+        stats.ExpireSolveStreakNotActiveOn(Day1.AddDays(30));
+
+        Assert.Equal(0, stats.CurrentSolveStreak);
+        Assert.Equal(2, stats.LongestSolveStreak);
+        Assert.Equal(Day1.AddDays(1), stats.LastSolveDateUtc);
+    }
+
+    [Fact]
+    public void ExpireSolveStreakNotActiveOn_ActiveStreak_LeavesItAlone()
+    {
+        UserAchievementStats stats = CreateStats();
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1);
+        stats.RecordAcceptedSolve(DifficultyTier.Easy, Day1.AddDays(1));
+
+        stats.ExpireSolveStreakNotActiveOn(Day1.AddDays(2));
+
+        Assert.Equal(2, stats.CurrentSolveStreak);
+    }
 }
 
 public class UserAchievementStatLanguageTests

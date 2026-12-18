@@ -8,11 +8,10 @@ namespace StackDuel.Application.Commands.Campaigns.SetUnitProblems;
 
 internal sealed class SetUnitProblemsHandler(
     ICampaignWriteRepository campaignWriteRepository,
-    IProblemReadRepository problemReadRepository,
-    IValidator<SetUnitProblemsCommand> validator
-) : AbstractCommandHandler<SetUnitProblemsCommand>(validator)
+    IProblemReadRepository problemReadRepository
+) : ICommandHandler<SetUnitProblemsCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         SetUnitProblemsCommand request,
         CancellationToken cancellationToken
     )

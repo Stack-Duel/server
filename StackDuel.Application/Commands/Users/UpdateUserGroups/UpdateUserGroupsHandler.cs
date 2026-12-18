@@ -11,14 +11,13 @@ using StackDuel.Domain.Users.Events;
 namespace StackDuel.Application.Commands.Users.UpdateUserGroups;
 
 internal sealed partial class UpdateUserGroupsHandler(
-    IValidator<UpdateUserGroupsCommand> validator,
     IUserWriteRepository userWriteRepository,
     IGroupReadRepository groupReadRepository,
     IDomainEventDispatcher domainEventDispatcher,
     UserContext userContext
-) : AbstractCommandHandler<UpdateUserGroupsCommand>(validator)
+) : ICommandHandler<UpdateUserGroupsCommand>
 {
-    protected override async Task<Result> HandleValidated(
+    public async Task<Result> Handle(
         UpdateUserGroupsCommand request,
         CancellationToken cancellationToken
     )

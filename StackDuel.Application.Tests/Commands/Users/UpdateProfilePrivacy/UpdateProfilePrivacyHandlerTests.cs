@@ -21,7 +21,6 @@ public class UpdateProfilePrivacyHandlerTests
         _userRepository = new Mock<IUserWriteRepository>();
         _domainEventDispatcher = new Mock<IDomainEventDispatcher>();
         _handler = new UpdateProfilePrivacyHandler(
-            new UpdateProfilePrivacyValidator(),
             _userRepository.Object,
             _domainEventDispatcher.Object
         );

@@ -1,0 +1,39 @@
+meta {
+  name: Update Campaign Unit
+  type: http
+  seq: 19
+}
+
+put {
+  url: {{baseUrl}}/api/v1/campaign/admin/:campaignId/modules/:moduleId/units/:unitId
+  body: json
+  auth: oauth2
+}
+
+params:path {
+  campaignId: 
+  moduleId: 
+  unitId: 
+}
+
+auth:oauth2 {
+  grant_type: implicit
+  callback_url: {{process.env.AUTH0_CALLBACK_URL}}
+  authorization_url: https://{{process.env.AUTH0_DOMAIN}}/authorize?audience={{process.env.AUTH0_AUDIENCE}}
+  client_id: {{process.env.AUTH0_CLIENT_ID}}
+  scope: openid profile email
+  state: 
+  credentials_id: credentials
+  token_placement: header
+  token_header_prefix: Bearer
+  auto_fetch_token: true
+}
+
+body:json {
+  {
+    "title": "title",
+    "content": "content",
+    "unitType": null,
+    "estimatedMinutes": 0
+  }
+}
