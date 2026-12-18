@@ -8,6 +8,7 @@ public sealed record ProblemWithSetupsDto(
     string Title,
     DifficultyTier DifficultyTier,
     string Question,
+    IReadOnlyList<string> Constraints,
     IEnumerable<ProblemSetupLanguageDto> AvailableLanguages,
     IEnumerable<PublicTestCaseDto> PublicTestCases,
     ProblemAuthorDto? Author,

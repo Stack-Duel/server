@@ -16,60 +16,88 @@ internal sealed class GenerationParameterSpecValidator : AbstractValidator<Gener
                 + $"{string.Join(", ", GenerationValueTypes.Supported)}."
             );
 
-        RuleFor(x => x.Max)
-            .GreaterThanOrEqualTo(x => x.Min!.Value)
-            .When(x => x.Min.HasValue && x.Max.HasValue)
+        RuleFor(x => x.Constraints)
+            .Must(constraints => constraints.Select(constraint => constraint.Kind).Distinct().Count() == constraints.Count)
+            .WithMessage("A parameter cannot carry the same constraint twice.");
+
+        RuleForEach(x => x.Constraints)
+            .Must((parameter, constraint) => GenerationTypeCatalog.Allows(parameter.ValueType, constraint.Kind))
+            .When(x => GenerationValueTypes.IsSupported(x.ValueType))
+            .WithMessage(
+                (parameter, constraint) => $"A {parameter.ValueType} parameter has no {Describe(constraint.Kind)}."
+            );
+
+        RuleFor(x => x)
+            .Must(HasOrderedRange)
             .WithMessage("Max must be greater than or equal to min.");
 
-        RuleFor(x => x.LengthMin)
-            .InclusiveBetween(0, GenerationValueTypes.MaxLength)
-            .When(x => x.LengthMin.HasValue);
-
-        RuleFor(x => x.LengthMax)
-            .InclusiveBetween(0, GenerationValueTypes.MaxLength)
-            .When(x => x.LengthMax.HasValue);
-
-        RuleFor(x => x.LengthMax)
-            .GreaterThanOrEqualTo(x => x.LengthMin!.Value)
-            .When(x => x.LengthMin.HasValue && x.LengthMax.HasValue)
+        RuleFor(x => x)
+            .Must(HasOrderedLength)
             .WithMessage("Maximum length must be greater than or equal to minimum length.");
 
-        RuleFor(x => x.Charset).MaximumLength(GenerationValueTypes.MaxCharsetLength);
+        RuleFor(x => x)
+            .Must(HasSatisfiableLength)
+            .WithMessage($"Length must be between 0 and {GenerationValueTypes.MaxLength}.");
 
-        RuleFor(x => x.Charset)
-            .Must(charset => !string.IsNullOrEmpty(charset))
-            .When(x => x.Charset is not null && GenerationValueTypes.SupportsCharset(x.ValueType))
+        RuleFor(x => x)
+            .Must(HasUsableCharset)
             .WithMessage("Charset must not be blank when provided.");
 
-        RuleFor(x => x.Min)
-            .Must(min => min is null)
-            .When(x => GenerationValueTypes.IsSupported(x.ValueType) && !GenerationValueTypes.SupportsRange(x.ValueType))
-            .WithMessage(parameter => $"A {parameter.ValueType} parameter has no minimum or maximum.");
+        RuleFor(x => x)
+            .Must(HasSatisfiableCharset)
+            .WithMessage($"Charset must not exceed {GenerationValueTypes.MaxCharsetLength} characters.");
 
-        RuleFor(x => x.Max)
-            .Must(max => max is null)
-            .When(x => GenerationValueTypes.IsSupported(x.ValueType) && !GenerationValueTypes.SupportsRange(x.ValueType))
-            .WithMessage(parameter => $"A {parameter.ValueType} parameter has no minimum or maximum.");
+        RuleFor(x => x)
+            .Must(HasSatisfiableDistinctRange)
+            .WithMessage("Distinct cannot be satisfied: the range holds fewer values than the maximum length.");
+    }
 
-        RuleFor(x => x.LengthMin)
-            .Must(lengthMin => lengthMin is null)
-            .When(x =>
-                GenerationValueTypes.IsSupported(x.ValueType) && !GenerationValueTypes.SupportsLength(x.ValueType)
-            )
-            .WithMessage(parameter => $"A {parameter.ValueType} parameter has no length.");
+    private static bool HasSatisfiableLength(GenerationParameterSpec parameter)
+    {
+        LengthConstraint? length = parameter.Constraint<LengthConstraint>();
 
-        RuleFor(x => x.LengthMax)
-            .Must(lengthMax => lengthMax is null)
-            .When(x =>
-                GenerationValueTypes.IsSupported(x.ValueType) && !GenerationValueTypes.SupportsLength(x.ValueType)
-            )
-            .WithMessage(parameter => $"A {parameter.ValueType} parameter has no length.");
+        if (length is null)
+            return true;
 
-        RuleFor(x => x.Charset)
-            .Must(charset => charset is null)
-            .When(x =>
-                GenerationValueTypes.IsSupported(x.ValueType) && !GenerationValueTypes.SupportsCharset(x.ValueType)
-            )
-            .WithMessage(parameter => $"A {parameter.ValueType} parameter has no charset.");
+        return length.Min is null or >= 0
+            && length.Min is null or <= GenerationValueTypes.MaxLength
+            && length.Max is null or >= 0
+            && length.Max is null or <= GenerationValueTypes.MaxLength;
+    }
+
+    private static string Describe(string constraintKind) =>
+        constraintKind switch
+        {
+            GenerationConstraintKinds.Range => "minimum or maximum",
+            GenerationConstraintKinds.Length => "length",
+            GenerationConstraintKinds.Charset => "charset",
+            _ => $"{constraintKind} constraint",
+        };
+
+    private static bool HasOrderedRange(GenerationParameterSpec parameter) =>
+        parameter.Constraint<RangeConstraint>() is not { Min: { } min, Max: { } max } || max >= min;
+
+    private static bool HasOrderedLength(GenerationParameterSpec parameter) =>
+        parameter.Constraint<LengthConstraint>() is not { Min: { } min, Max: { } max } || max >= min;
+
+    private static bool HasUsableCharset(GenerationParameterSpec parameter) =>
+        parameter.Constraint<CharsetConstraint>() is not { } charset || !string.IsNullOrEmpty(charset.Chars);
+
+    private static bool HasSatisfiableCharset(GenerationParameterSpec parameter) =>
+        parameter.Constraint<CharsetConstraint>()?.Chars is not { } chars
+        || chars.Length <= GenerationValueTypes.MaxCharsetLength;
+
+    private static bool HasSatisfiableDistinctRange(GenerationParameterSpec parameter)
+    {
+        if (!parameter.Has(GenerationConstraintKinds.Distinct))
+            return true;
+
+        RangeConstraint? range = parameter.Constraint<RangeConstraint>();
+        LengthConstraint? length = parameter.Constraint<LengthConstraint>();
+
+        if (range?.Min is not { } min || range.Max is not { } max || length?.Max is not { } maxLength)
+            return true;
+
+        return Math.Floor(max) - Math.Ceiling(min) + 1 >= maxLength;
     }
 }
