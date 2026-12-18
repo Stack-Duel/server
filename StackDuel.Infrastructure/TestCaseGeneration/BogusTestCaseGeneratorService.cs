@@ -43,7 +43,7 @@ internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
                 parameter.ValueType
             ),
 
-            GenerationValueTypes.IntegerArray => new GeneratedValue(
+            GenerationValueTypes.IntegerArray or GenerationValueTypes.LinkedList => new GeneratedValue(
                 JsonSerializer.Serialize(ShapeIntArray(parameter, GenerateIntArray(parameter, random))),
                 parameter.ValueType
             ),

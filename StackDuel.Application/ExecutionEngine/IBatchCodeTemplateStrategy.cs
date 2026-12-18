@@ -12,6 +12,7 @@ public sealed record BatchTestCase(
     Guid TestCaseId,
     IReadOnlyList<CodeTemplateInput> Inputs,
     string ExpectedOutput,
+    string ExpectedValueType,
     BatchAssertStrategy AssertStrategy,
     decimal? Tolerance = null,
     bool CaseSensitive = true

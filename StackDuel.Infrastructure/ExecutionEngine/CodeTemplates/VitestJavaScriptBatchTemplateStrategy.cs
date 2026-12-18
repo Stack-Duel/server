@@ -41,7 +41,9 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
             cases.Select(c => new HarnessCase(
                 c.TestCaseId.ToString(),
                 c.Inputs.Select(ToJsonElement).ToArray(),
+                [.. c.Inputs.Select(input => input.ValueType)],
                 c.ExpectedOutput,
+                c.ExpectedValueType,
                 c.AssertStrategy.ToString(),
                 c.Tolerance,
                 c.CaseSensitive
@@ -69,10 +71,37 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
                 }
             }
 
+            function __toLinkedList(values) {
+                let head = null;
+                for (let i = values.length - 1; i >= 0; i--) {
+                    head = { value: values[i], next: head };
+                }
+                return head;
+            }
+
+            function __fromLinkedList(node) {
+                const values = [];
+                const seen = new Set();
+                let current = node;
+                while (current !== null && current !== undefined) {
+                    if (seen.has(current)) break;
+                    seen.add(current);
+                    values.push(current.value);
+                    current = current.next;
+                }
+                return values;
+            }
+
+            function __materialize(value, valueType) {
+                return valueType === "linked_list" && Array.isArray(value) ? __toLinkedList(value) : value;
+            }
+
             describe("generated", () => {
                 for (const c of __cases) {
                     it(c.id, { timeout: {{perCaseTimeoutMs}} }, () => {
-                        const result = {{functionName}}(...c.args);
+                        const args = c.args.map((arg, index) => __materialize(arg, c.argTypes[index]));
+                        const raw = {{functionName}}(...args);
+                        const result = c.outputType === "linked_list" ? __fromLinkedList(raw) : raw;
                         const actual = typeof result === "string" ? result : JSON.stringify(result);
                         __outputs[c.id] = actual;
 
@@ -229,7 +258,9 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
     private sealed record HarnessCase(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("args")] JsonElement[] Args,
+        [property: JsonPropertyName("argTypes")] string[] ArgTypes,
         [property: JsonPropertyName("expected")] string Expected,
+        [property: JsonPropertyName("outputType")] string OutputType,
         [property: JsonPropertyName("strategy")] string Strategy,
         [property: JsonPropertyName("tolerance")] decimal? Tolerance,
         [property: JsonPropertyName("caseSensitive")] bool CaseSensitive

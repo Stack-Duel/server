@@ -203,6 +203,7 @@ internal sealed partial class Judge0ExecutionStepHandler(
                     testCase.Id,
                     inputs,
                     expectedOutput.Value,
+                    expectedOutput.ValueType,
                     batchAssertStrategy,
                     assertConfig.Tolerance,
                     assertConfig.CaseSensitive

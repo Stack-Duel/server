@@ -54,6 +54,11 @@ public static class GenerationTypeCatalog
             GenerationTypeKind.Sequence,
             NumericSequenceConstraints
         ),
+        [GenerationValueTypes.LinkedList] = new(
+            GenerationValueTypes.LinkedList,
+            GenerationTypeKind.Sequence,
+            NumericSequenceConstraints
+        ),
     };
 
     public static IReadOnlyCollection<GenerationTypeDescriptor> All => Descriptors.Values;

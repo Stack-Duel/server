@@ -16,8 +16,19 @@ public class VitestJavaScriptBatchTemplateStrategyTests
         string expected = "[0,1]",
         BatchAssertStrategy assertStrategy = BatchAssertStrategy.ExactMatch,
         decimal? tolerance = null,
-        bool caseSensitive = true
-    ) => new(id, [new CodeTemplateInput("[2,7]", "integer_array")], expected, assertStrategy, tolerance, caseSensitive);
+        bool caseSensitive = true,
+        string inputValueType = "integer_array",
+        string expectedValueType = "integer_array"
+    ) =>
+        new(
+            id,
+            [new CodeTemplateInput("[2,7]", inputValueType)],
+            expected,
+            expectedValueType,
+            assertStrategy,
+            tolerance,
+            caseSensitive
+        );
 
     private static string Stdout(object? outputs, object report)
     {
@@ -59,7 +70,7 @@ public class VitestJavaScriptBatchTemplateStrategyTests
         string rendered = Strategy.RenderBatch("// MARKER", "twoSum", [Case(Guid.NewGuid())], 2000);
 
         Assert.Contains("// MARKER", rendered);
-        Assert.Contains("twoSum(...c.args)", rendered);
+        Assert.Contains("twoSum(...args)", rendered);
     }
 
     [Fact]
@@ -119,6 +130,7 @@ public class VitestJavaScriptBatchTemplateStrategyTests
             Guid.NewGuid(),
             [new CodeTemplateInput("hello", "string")],
             "olleh",
+            "string",
             BatchAssertStrategy.ExactMatch
         );
 
@@ -324,6 +336,31 @@ public class VitestJavaScriptBatchTemplateStrategyTests
 
         Assert.Equal(BatchCaseStatus.RuntimeError, Strategy.ParseBatchOutput(stdout, [id]).Single().Status);
     }
+
+    [Fact]
+    public void RenderBatch_LinkedListInput_CarriesItsTypeAndTheMaterializer()
+    {
+        string rendered = Strategy.RenderBatch(
+            "",
+            "reverseList",
+            [Case(Guid.NewGuid(), inputValueType: "linked_list", expectedValueType: "linked_list")],
+            2000
+        );
+
+        Assert.Contains("\"argTypes\":[\"linked_list\"]", rendered, StringComparison.Ordinal);
+        Assert.Contains("\"outputType\":\"linked_list\"", rendered, StringComparison.Ordinal);
+        Assert.Contains("function __toLinkedList(values)", rendered, StringComparison.Ordinal);
+        Assert.Contains("function __fromLinkedList(node)", rendered, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderBatch_NonLinkedListCase_StillCarriesItsOwnTypes()
+    {
+        string rendered = Strategy.RenderBatch("", "solve", [Case(Guid.NewGuid())], 2000);
+
+        Assert.Contains("\"argTypes\":[\"integer_array\"]", rendered, StringComparison.Ordinal);
+        Assert.Contains("\"outputType\":\"integer_array\"", rendered, StringComparison.Ordinal);
+    }
 }
 
 public class CodeTemplateStrategyResolverTests
@@ -404,4 +441,5 @@ public class BatchCodeTemplateStrategyResolverTests
         );
         Assert.Contains("Python", exception.Message);
     }
+
 }
