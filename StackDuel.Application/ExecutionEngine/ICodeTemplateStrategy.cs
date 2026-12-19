@@ -8,7 +8,8 @@ public sealed record CodeTemplateContext(
     string UserCode,
     string? FunctionName,
     IReadOnlyList<CodeTemplateInput> Inputs,
-    IReadOnlyList<CodeTemplateSourceFile>? AdditionalFiles = null
+    IReadOnlyList<CodeTemplateSourceFile>? AdditionalFiles = null,
+    string? OutputValueType = null
 );
 
 public sealed record CodeTemplateInput(string Value, string ValueType);

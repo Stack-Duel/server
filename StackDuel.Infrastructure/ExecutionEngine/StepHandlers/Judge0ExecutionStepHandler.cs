@@ -415,7 +415,8 @@ internal sealed partial class Judge0ExecutionStepHandler(
                     UserCode: userCode,
                     FunctionName: setup.FunctionName,
                     Inputs: inputs,
-                    AdditionalFiles: additionalSourceFiles
+                    AdditionalFiles: additionalSourceFiles,
+                    OutputValueType: testCase.ExpectedOutputs.OrderBy(e => e.Id).FirstOrDefault()?.ValueType
                 );
 
                 return new ExecutionEngineSubmission(
