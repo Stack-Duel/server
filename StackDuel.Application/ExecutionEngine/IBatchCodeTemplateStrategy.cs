@@ -45,6 +45,9 @@ public interface IBatchCodeTemplateStrategy
 {
     string LanguageName { get; }
 
+    /// <summary>Value types this language can shape into the structure a solution expects.</summary>
+    IReadOnlySet<string> MaterializedValueTypes { get; }
+
     string RenderBatch(
         string userCode,
         string? functionName,

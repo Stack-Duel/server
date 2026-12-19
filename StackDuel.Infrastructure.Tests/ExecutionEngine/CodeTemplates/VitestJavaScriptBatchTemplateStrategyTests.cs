@@ -1,4 +1,5 @@
 using StackDuel.Application.ExecutionEngine;
+using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using StackDuel.Infrastructure.ExecutionEngine.CodeTemplates;
 using System.Text.Json;
 
@@ -442,4 +443,30 @@ public class BatchCodeTemplateStrategyResolverTests
         Assert.Contains("Python", exception.Message);
     }
 
+
+    [Fact]
+    public void TheStrategyDeclaresTheStructuresItCanBuild()
+    {
+        VitestJavaScriptBatchTemplateStrategy strategy = new();
+
+        Assert.Contains(GenerationValueTypes.LinkedList, strategy.MaterializedValueTypes);
+        Assert.Contains(GenerationValueTypes.BinarySearchTree, strategy.MaterializedValueTypes);
+        Assert.DoesNotContain(GenerationValueTypes.IntegerArray, strategy.MaterializedValueTypes);
+    }
+
+    [Fact]
+    public void EveryStructuralValueTypeTheCatalogKnowsIsBuildableHere()
+    {
+        VitestJavaScriptBatchTemplateStrategy strategy = new();
+
+        string[] unbuildable =
+        [
+            .. GenerationTypeCatalog
+                .All.Where(descriptor => descriptor.RequiresMaterialization)
+                .Select(descriptor => descriptor.Name)
+                .Where(name => !strategy.MaterializedValueTypes.Contains(name)),
+        ];
+
+        Assert.Empty(unbuildable);
+    }
 }

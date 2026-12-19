@@ -1,4 +1,5 @@
 using StackDuel.Application.ExecutionEngine;
+using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -28,6 +29,13 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
     private const string VitestReportMarker = "===VITEST_REPORT===";
 
     public string LanguageName => "JavaScript";
+
+    public IReadOnlySet<string> MaterializedValueTypes { get; } =
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            GenerationValueTypes.LinkedList,
+            GenerationValueTypes.BinarySearchTree,
+        };
 
     public string RenderBatch(
         string userCode,

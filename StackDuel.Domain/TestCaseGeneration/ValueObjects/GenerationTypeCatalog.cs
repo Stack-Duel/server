@@ -12,7 +12,8 @@ public sealed record GenerationTypeDescriptor(
     string Name,
     GenerationTypeKind Kind,
     IReadOnlySet<string> AllowedConstraintKinds,
-    IReadOnlySet<string>? ImpliedConstraintKinds = null
+    IReadOnlySet<string>? ImpliedConstraintKinds = null,
+    bool RequiresMaterialization = false
 )
 {
     public bool Allows(string constraintKind) => AllowedConstraintKinds.Contains(constraintKind);
@@ -67,13 +68,15 @@ public static class GenerationTypeCatalog
         [GenerationValueTypes.LinkedList] = new(
             GenerationValueTypes.LinkedList,
             GenerationTypeKind.Sequence,
-            NumericSequenceConstraints
+            NumericSequenceConstraints,
+            RequiresMaterialization: true
         ),
         [GenerationValueTypes.BinarySearchTree] = new(
             GenerationValueTypes.BinarySearchTree,
             GenerationTypeKind.Sequence,
             SearchTreeConstraints,
-            DistinctOnly
+            DistinctOnly,
+            RequiresMaterialization: true
         ),
     };
 
@@ -88,6 +91,9 @@ public static class GenerationTypeCatalog
 
     public static bool Implies(string? valueType, string constraintKind) =>
         Find(valueType)?.Implies(constraintKind) == true;
+
+    public static bool RequiresMaterialization(string? valueType) =>
+        Find(valueType)?.RequiresMaterialization == true;
 
     private static HashSet<string> Set(params string[] kinds) => new HashSet<string>(kinds, StringComparer.Ordinal);
 }
