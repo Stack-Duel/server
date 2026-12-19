@@ -311,15 +311,7 @@ public sealed class ProblemController(
     {
         IReadOnlyList<GenerationParameterSpec> parameters =
         [
-            .. request.Parameters.Select(p => new GenerationParameterSpec(
-                p.Name,
-                p.ValueType,
-                p.Min,
-                p.Max,
-                p.LengthMin,
-                p.LengthMax,
-                p.Charset
-            )),
+            .. request.Parameters.Select(parameter => parameter.ToSpec()),
         ];
 
         return this.ToActionResult(

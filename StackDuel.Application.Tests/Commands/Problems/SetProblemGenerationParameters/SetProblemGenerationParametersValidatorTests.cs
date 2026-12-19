@@ -17,7 +17,18 @@ public class SetProblemGenerationParametersValidatorTests
         int? lengthMin = 1,
         int? lengthMax = 20,
         string? charset = null
-    ) => new(name, valueType, min, max, lengthMin, lengthMax, charset);
+    ) =>
+        new(
+            name,
+            valueType,
+            [
+                .. min is null && max is null ? Array.Empty<GenerationConstraint>() : [new RangeConstraint(min, max)],
+                .. lengthMin is null && lengthMax is null
+                    ? Array.Empty<GenerationConstraint>()
+                    : [new LengthConstraint(lengthMin, lengthMax)],
+                .. charset is null ? Array.Empty<GenerationConstraint>() : [new CharsetConstraint(charset)],
+            ]
+        );
 
     private SetProblemGenerationParametersCommand Command(
         GenerationParameterSpec? parameter = null,

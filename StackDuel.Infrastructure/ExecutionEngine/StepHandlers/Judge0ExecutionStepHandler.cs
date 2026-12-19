@@ -11,6 +11,7 @@ using StackDuel.Domain.Problems;
 using StackDuel.Domain.Problems.Entities;
 using StackDuel.Domain.Submissions;
 using StackDuel.Domain.TestCaseGeneration.Entities;
+using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using StackDuel.Domain.TestSuites.Entities;
 using StackDuel.Domain.TestSuites.Enums;
 using StackDuel.Infrastructure.ExecutionEngine.Assert;
@@ -64,6 +65,8 @@ internal sealed partial class Judge0ExecutionStepHandler(
         if (generationSpecsError is not null)
             return Fail(generationSpecsError);
 
+        IReadOnlyCollection<string> structures = GenerationStructureSupport.UsedBy(orderedTestCases!, generationSpecs);
+
         if (languageResult.VersionEntry!.ExecutionMode == TestExecutionMode.BatchedTestFramework)
         {
             var batchContext = new BatchExecutionContext(
@@ -83,6 +86,14 @@ internal sealed partial class Judge0ExecutionStepHandler(
         }
 
         var templateStrategy = templateResolver.Resolve(languageResult.Language!.Name.Value);
+
+        IReadOnlyList<string> unsupportedPerCase = GenerationStructureSupport.Unsupported(
+            structures,
+            templateStrategy.MaterializedValueTypes
+        );
+
+        if (unsupportedPerCase.Count > 0)
+            return Fail(GenerationStructureSupport.Message(languageResult.Language.Name.Value, unsupportedPerCase));
 
         var (additionalFiles, additionalFilesError) = await ResolveAdditionalFilesAsync(
             setup.AdditionalFileBundleId,
@@ -126,6 +137,16 @@ internal sealed partial class Judge0ExecutionStepHandler(
             return Fail(batchCasesError);
 
         IBatchCodeTemplateStrategy batchStrategy = batchTemplateResolver.Resolve(context.LanguageName);
+
+        IReadOnlyList<string> unsupported = GenerationStructureSupport.Unsupported(
+            batchCases!.SelectMany(batchCase =>
+                batchCase.Inputs.Select(input => input.ValueType).Append(batchCase.ExpectedValueType)
+            ),
+            batchStrategy.MaterializedValueTypes
+        );
+
+        if (unsupported.Count > 0)
+            return Fail(GenerationStructureSupport.Message(context.LanguageName, unsupported));
 
         int perCaseTimeoutMs = context.Problem.TimeLimit.Milliseconds;
         string source = batchStrategy.RenderBatch(userCode, context.Setup.FunctionName, batchCases!, perCaseTimeoutMs);
@@ -203,6 +224,7 @@ internal sealed partial class Judge0ExecutionStepHandler(
                     testCase.Id,
                     inputs,
                     expectedOutput.Value,
+                    expectedOutput.ValueType,
                     batchAssertStrategy,
                     assertConfig.Tolerance,
                     assertConfig.CaseSensitive
@@ -357,7 +379,8 @@ internal sealed partial class Judge0ExecutionStepHandler(
                     UserCode: userCode,
                     FunctionName: setup.FunctionName,
                     Inputs: inputs,
-                    AdditionalFiles: additionalSourceFiles
+                    AdditionalFiles: additionalSourceFiles,
+                    OutputValueType: testCase.ExpectedOutputs.OrderBy(e => e.Id).FirstOrDefault()?.ValueType
                 );
 
                 return new ExecutionEngineSubmission(

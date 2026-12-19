@@ -12,6 +12,7 @@ public sealed record BatchTestCase(
     Guid TestCaseId,
     IReadOnlyList<CodeTemplateInput> Inputs,
     string ExpectedOutput,
+    string ExpectedValueType,
     BatchAssertStrategy AssertStrategy,
     decimal? Tolerance = null,
     bool CaseSensitive = true
@@ -43,6 +44,9 @@ public sealed record BatchCaseResult(
 public interface IBatchCodeTemplateStrategy
 {
     string LanguageName { get; }
+
+    /// <summary>Value types this language can shape into the structure a solution expects.</summary>
+    IReadOnlySet<string> MaterializedValueTypes { get; }
 
     string RenderBatch(
         string userCode,

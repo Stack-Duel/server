@@ -1,4 +1,5 @@
 using StackDuel.Application.ExecutionEngine;
+using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using StackDuel.Infrastructure.ExecutionEngine.CodeTemplates;
 using System.IO.Compression;
 using System.Text;
@@ -141,7 +142,7 @@ public class JavaCodeTemplateStrategyTests
     public void BuildAdditionalFiles_UnsupportedValueType_Throws()
     {
         Assert.Throws<NotSupportedException>(() =>
-            Strategy.BuildAdditionalFiles(Context(inputs: [("{}", "linked_list")]))
+            Strategy.BuildAdditionalFiles(Context(inputs: [("{}", "matrix")]))
         );
     }
 
@@ -211,5 +212,36 @@ public class JavaCodeTemplateStrategyTests
         Dictionary<string, string> bundle = ReadBundle(Strategy.BuildAdditionalFiles(Context(userCode: userCode))!);
 
         Assert.DoesNotContain("import java.util.List;", bundle["Solution.java"]);
+    }
+
+    [Fact]
+    public void MainJavaDeclaresAStructuralArgumentWithItsNodeType()
+    {
+        Dictionary<string, string> bundle = ReadBundle(
+            Strategy.BuildAdditionalFiles(
+                Context(inputs: [("[1,2,3]", "linked_list"), ("[5,3,8]", "binary_search_tree")])
+            )!
+        );
+
+        Assert.Contains("ListNode arg0 = parseLinkedList(", bundle["Main.java"], StringComparison.Ordinal);
+        Assert.Contains("TreeNode arg1 = parseSearchTree(", bundle["Main.java"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainJavaCarriesTheNodeTypesAndReadsThemBackForOutput()
+    {
+        string main = ReadBundle(Strategy.BuildAdditionalFiles(Context())!)["Main.java"];
+
+        Assert.Contains("class ListNode", main, StringComparison.Ordinal);
+        Assert.Contains("class TreeNode", main, StringComparison.Ordinal);
+        Assert.Contains("if (value instanceof ListNode head)", main, StringComparison.Ordinal);
+        Assert.Contains("if (value instanceof TreeNode root)", main, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheStrategyDeclaresTheStructuresItCanBuild()
+    {
+        Assert.Contains(GenerationValueTypes.LinkedList, Strategy.MaterializedValueTypes);
+        Assert.Contains(GenerationValueTypes.BinarySearchTree, Strategy.MaterializedValueTypes);
     }
 }

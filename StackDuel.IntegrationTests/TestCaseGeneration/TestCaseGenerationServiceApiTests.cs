@@ -70,7 +70,7 @@ public sealed class TestCaseGenerationServiceApiTests(IntegrationTestEnvironment
             new GenerateTestCasesRequest(
                 keptSetupId,
                 "def min_coins(amount):\n    return 0",
-                [new GenerationParameterSpec("amount", "integer", 0, 100, null, null, null)],
+                [new GenerationParameterSpec("amount", "integer", [new RangeConstraint(0, 100)])],
                 "integer",
                 TargetCaseCount: 3,
                 Seed: 7

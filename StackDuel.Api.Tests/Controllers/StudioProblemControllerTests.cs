@@ -367,7 +367,7 @@ public class StudioProblemControllerTests
         Guid problemId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
         var request = new SetProblemGenerationParametersRequest(
-            [new GenerationParameterRequestItem("nums", "integer_array", 0, 100, 1, 50, null)],
+            [new GenerationParameterRequestItem("nums", "integer_array", [new GenerationConstraintRequestItem("range", 0, 100, null, null), new GenerationConstraintRequestItem("length", 1, 50, null, null)])],
             OutputValueType: "integer",
             TargetCaseCount: 20,
             Seed: 12345

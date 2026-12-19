@@ -1,4 +1,5 @@
 using StackDuel.Application.ExecutionEngine;
+using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -14,6 +15,8 @@ internal sealed partial class JavaCodeTemplateStrategy : ICodeTemplateStrategy
         ["boolean"] = ("boolean", "parseBoolean"),
         ["string"] = ("String", "parseString"),
         ["integer_array"] = ("int[]", "parseIntArray"),
+        ["linked_list"] = ("ListNode", "parseLinkedList"),
+        ["binary_search_tree"] = ("TreeNode", "parseSearchTree"),
     };
 
     private static readonly Dictionary<string, string> CommonImportsByClassName = new()
@@ -43,6 +46,13 @@ internal sealed partial class JavaCodeTemplateStrategy : ICodeTemplateStrategy
     };
 
     public string LanguageName => "Java";
+
+    public IReadOnlySet<string> MaterializedValueTypes { get; } =
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            GenerationValueTypes.LinkedList,
+            GenerationValueTypes.BinarySearchTree,
+        };
 
     public string Render(CodeTemplateContext context) => string.Empty;
 
@@ -161,9 +171,69 @@ internal sealed partial class JavaCodeTemplateStrategy : ICodeTemplateStrategy
                     return result;
                 }
 
+                static ListNode parseLinkedList(String raw) {
+                    int[] values = parseIntArray(raw);
+                    ListNode head = null;
+                    for (int i = values.length - 1; i >= 0; i--) {
+                        head = new ListNode(values[i], head);
+                    }
+                    return head;
+                }
+
+                static TreeNode parseSearchTree(String raw) {
+                    TreeNode root = null;
+                    for (int value : parseIntArray(raw)) {
+                        root = insertIntoSearchTree(root, value);
+                    }
+                    return root;
+                }
+
+                static TreeNode insertIntoSearchTree(TreeNode node, int value) {
+                    if (node == null) {
+                        return new TreeNode(value);
+                    }
+                    if (value < node.value) {
+                        node.left = insertIntoSearchTree(node.left, value);
+                    } else if (value > node.value) {
+                        node.right = insertIntoSearchTree(node.right, value);
+                    }
+                    return node;
+                }
+
+                static List<Integer> readLinkedList(ListNode head) {
+                    List<Integer> values = new java.util.ArrayList<>();
+                    java.util.Set<ListNode> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    for (ListNode current = head; current != null && seen.add(current); current = current.next) {
+                        values.add(current.value);
+                    }
+                    return values;
+                }
+
+                static List<Integer> readSearchTree(TreeNode root) {
+                    List<Integer> values = new java.util.ArrayList<>();
+                    java.util.Set<TreeNode> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    walkSearchTree(root, values, seen);
+                    return values;
+                }
+
+                static void walkSearchTree(TreeNode node, List<Integer> values, java.util.Set<TreeNode> seen) {
+                    if (node == null || !seen.add(node)) {
+                        return;
+                    }
+                    walkSearchTree(node.left, values, seen);
+                    values.add(node.value);
+                    walkSearchTree(node.right, values, seen);
+                }
+
                 static String toOutputString(Object value) {
                     if (value instanceof String s) {
                         return s;
+                    }
+                    if (value instanceof ListNode head) {
+                        return toJson(readLinkedList(head));
+                    }
+                    if (value instanceof TreeNode root) {
+                        return toJson(readSearchTree(root));
                     }
                     return toJson(value);
                 }
@@ -230,6 +300,30 @@ internal sealed partial class JavaCodeTemplateStrategy : ICodeTemplateStrategy
                         return sb.append("]").toString();
                     }
                     throw new RuntimeException("Unsupported return type: " + value.getClass());
+                }
+            }
+
+            class ListNode {
+                int value;
+                ListNode next;
+
+                ListNode(int value) {
+                    this(value, null);
+                }
+
+                ListNode(int value, ListNode next) {
+                    this.value = value;
+                    this.next = next;
+                }
+            }
+
+            class TreeNode {
+                int value;
+                TreeNode left;
+                TreeNode right;
+
+                TreeNode(int value) {
+                    this.value = value;
                 }
             }
             """;

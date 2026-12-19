@@ -6,41 +6,30 @@ namespace StackDuel.Domain.Tests.TestCaseGeneration;
 public class GenerationParameterSpecSerializationTests
 {
     [Fact]
-    public void Deserialize_LegacyFlatShape_TranslatesIntoConstraints()
+    public void Deserialize_FlatShapeWithoutConstraints_IsRejected()
     {
-        const string legacy = """
+        const string flat = """
             {"Name":"numbers","ValueType":"integer_array","Min":-5,"Max":5,"LengthMin":1,"LengthMax":20,"Charset":null}
             """;
 
-        GenerationParameterSpec? parameter = JsonSerializer.Deserialize<GenerationParameterSpec>(legacy);
+        JsonException exception = Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<GenerationParameterSpec>(flat)
+        );
 
-        Assert.NotNull(parameter);
-        Assert.Equal("numbers", parameter.Name);
-        Assert.Equal(GenerationValueTypes.IntegerArray, parameter.ValueType);
-
-        RangeConstraint range = Assert.IsType<RangeConstraint>(parameter.Constraint<RangeConstraint>());
-        Assert.Equal(-5, range.Min);
-        Assert.Equal(5, range.Max);
-
-        LengthConstraint length = Assert.IsType<LengthConstraint>(parameter.Constraint<LengthConstraint>());
-        Assert.Equal(1, length.Min);
-        Assert.Equal(20, length.Max);
-
-        Assert.Null(parameter.Constraint<CharsetConstraint>());
+        Assert.Contains("numbers", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Deserialize_LegacyShapeWithCharset_KeepsTheCharset()
+    public void Deserialize_EmptyConstraintList_IsAParameterWithNoConstraints()
     {
-        const string legacy = """
-            {"Name":"text","ValueType":"string","Min":null,"Max":null,"LengthMin":1,"LengthMax":24,"Charset":"abc"}
+        const string json = """
+            {"Name":"flag","ValueType":"boolean","Constraints":[]}
             """;
 
-        GenerationParameterSpec? parameter = JsonSerializer.Deserialize<GenerationParameterSpec>(legacy);
+        GenerationParameterSpec? parameter = JsonSerializer.Deserialize<GenerationParameterSpec>(json);
 
         Assert.NotNull(parameter);
-        Assert.Equal("abc", parameter.Constraint<CharsetConstraint>()?.Chars);
-        Assert.Null(parameter.Constraint<RangeConstraint>());
+        Assert.Empty(parameter.Constraints);
     }
 
     [Fact]
@@ -67,14 +56,6 @@ public class GenerationParameterSpecSerializationTests
         Assert.Equal(3, restored.Constraint<LengthConstraint>()?.Min);
         Assert.True(restored.Has(GenerationConstraintKinds.Distinct));
         Assert.Equal(SortDirection.Descending, restored.Constraint<SortedConstraint>()?.Direction);
-    }
-
-    [Fact]
-    public void LegacyConstructor_WithNoBounds_ProducesNoConstraints()
-    {
-        GenerationParameterSpec parameter = new("flag", GenerationValueTypes.Boolean, null, null, null, null, null);
-
-        Assert.Empty(parameter.Constraints);
     }
 
     [Fact]

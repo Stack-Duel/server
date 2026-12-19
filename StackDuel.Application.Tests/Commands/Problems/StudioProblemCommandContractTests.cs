@@ -108,7 +108,7 @@ public class StudioProblemCommandContractTests
     {
         SetProblemGenerationParametersCommand command = new(
             ProblemId,
-            [new GenerationParameterSpec("n", "integer", 1, 10, null, null, null)],
+            [new GenerationParameterSpec("n", "integer", [new RangeConstraint(1, 10)])],
             "integer",
             TargetCaseCount: 20,
             Seed: 99

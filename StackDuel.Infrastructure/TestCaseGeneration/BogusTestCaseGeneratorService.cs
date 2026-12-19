@@ -43,7 +43,9 @@ internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
                 parameter.ValueType
             ),
 
-            GenerationValueTypes.IntegerArray => new GeneratedValue(
+            GenerationValueTypes.IntegerArray
+            or GenerationValueTypes.LinkedList
+            or GenerationValueTypes.BinarySearchTree => new GeneratedValue(
                 JsonSerializer.Serialize(ShapeIntArray(parameter, GenerateIntArray(parameter, random))),
                 parameter.ValueType
             ),
@@ -73,9 +75,11 @@ internal sealed class BogusTestCaseGeneratorService : ITestCaseGeneratorService
         int min = IntegerMin(parameter);
         int max = IntegerMax(parameter);
 
-        return parameter.Has(GenerationConstraintKinds.Distinct)
-            ? DrawDistinct(length, min, max, random)
-            : DrawAny(length, min, max, random);
+        bool distinct =
+            parameter.Has(GenerationConstraintKinds.Distinct)
+            || GenerationTypeCatalog.Implies(parameter.ValueType, GenerationConstraintKinds.Distinct);
+
+        return distinct ? DrawDistinct(length, min, max, random) : DrawAny(length, min, max, random);
     }
 
     private static int[] DrawAny(int length, int min, int max, Randomizer random)

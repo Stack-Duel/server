@@ -103,7 +103,7 @@ public sealed class TestCaseRefreshServiceApiTests(IntegrationTestEnvironment en
         );
         request.Content = JsonContent.Create(
             new SetProblemGenerationParametersRequest(
-                [new GenerationParameterRequestItem("amount", "integer", 0, 100, null, null, null)],
+                [new GenerationParameterRequestItem("amount", "integer", [new GenerationConstraintRequestItem("range", 0, 100, null, null)])],
                 "integer",
                 TargetCaseCount: 5,
                 Seed: 7

@@ -124,4 +124,106 @@ public class BogusTestCaseGeneratorServiceTests
 
         Assert.All(values, value => Assert.InRange(value, 10, 20));
     }
+
+    [Fact]
+    public void ALinkedListDrawsTheSameValuesAnIntegerArrayWould()
+    {
+        GenerationConstraint[] constraints = [new RangeConstraint(0, 50), new LengthConstraint(4, 4)];
+        TestCaseGenerationSpec asArray = new(
+            Guid.NewGuid(),
+            [new GenerationParameterSpec("numbers", GenerationValueTypes.IntegerArray, constraints)],
+            GenerationValueTypes.Integer,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+        TestCaseGenerationSpec asLinkedList = new(
+            Guid.NewGuid(),
+            [new GenerationParameterSpec("numbers", GenerationValueTypes.LinkedList, constraints)],
+            GenerationValueTypes.Integer,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+
+        Assert.Equal(GenerateArray(asArray), GenerateArray(asLinkedList));
+    }
+
+    [Fact]
+    public void ALinkedListIsGeneratedAsAnArrayCarryingItsOwnValueType()
+    {
+        TestCaseGenerationSpec spec = new(
+            Guid.NewGuid(),
+            [
+                new GenerationParameterSpec(
+                    "numbers",
+                    GenerationValueTypes.LinkedList,
+                    [new RangeConstraint(1, 9), new LengthConstraint(3, 3), new SortedConstraint()]
+                ),
+            ],
+            GenerationValueTypes.LinkedList,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+
+        GeneratedValue value = new BogusTestCaseGeneratorService().GenerateInputs(spec, 0).Single();
+        int[] values = JsonSerializer.Deserialize<int[]>(value.Value) ?? [];
+
+        Assert.Equal(GenerationValueTypes.LinkedList, value.ValueType);
+        Assert.Equal(3, values.Length);
+        Assert.Equal(values.OrderBy(v => v), values);
+    }
+
+    [Fact]
+    public void ABinarySearchTreeDrawsDistinctValuesWithoutBeingAsked()
+    {
+        TestCaseGenerationSpec spec = new(
+            Guid.NewGuid(),
+            [
+                new GenerationParameterSpec(
+                    "nodes",
+                    GenerationValueTypes.BinarySearchTree,
+                    [new RangeConstraint(1, 12), new LengthConstraint(10, 10)]
+                ),
+            ],
+            GenerationValueTypes.BinarySearchTree,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+
+        GeneratedValue value = new BogusTestCaseGeneratorService().GenerateInputs(spec, 0).Single();
+        int[] values = JsonSerializer.Deserialize<int[]>(value.Value) ?? [];
+
+        Assert.Equal(GenerationValueTypes.BinarySearchTree, value.ValueType);
+        Assert.Equal(values.Length, values.Distinct().Count());
+    }
+
+    [Fact]
+    public void AnIntegerArrayStillAllowsDuplicatesUnlessDistinctIsAsked()
+    {
+        TestCaseGenerationSpec spec = new(
+            Guid.NewGuid(),
+            [
+                new GenerationParameterSpec(
+                    "numbers",
+                    GenerationValueTypes.IntegerArray,
+                    [new RangeConstraint(1, 2), new LengthConstraint(12, 12)]
+                ),
+            ],
+            GenerationValueTypes.Integer,
+            targetCaseCount: 1,
+            seed: Seed,
+            version: 1
+        );
+
+        int[] values =
+            JsonSerializer.Deserialize<int[]>(
+                new BogusTestCaseGeneratorService().GenerateInputs(spec, 0).Single().Value
+            ) ?? [];
+
+        Assert.Equal(12, values.Length);
+        Assert.True(values.Distinct().Count() < values.Length);
+    }
 }

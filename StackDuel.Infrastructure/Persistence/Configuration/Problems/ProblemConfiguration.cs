@@ -4,6 +4,7 @@ using StackDuel.Domain.Problems.Entities;
 using StackDuel.Domain.Problems.ValueObjects;
 using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using StackDuel.Domain.Tracks.Entities;
+using StackDuel.Infrastructure.Persistence.Configuration.TestCaseGeneration;
 using System.Text.Json;
 
 namespace StackDuel.Infrastructure.Persistence.Configuration.Problems;
@@ -89,14 +90,7 @@ internal sealed class ProblemConfiguration : IEntityTypeConfiguration<Problem>
                 spec.Property(s => s.Parameters)
                     .HasColumnName("parameters")
                     .HasColumnType("jsonb")
-                    .HasConversion(
-                        parameters => JsonSerializer.Serialize(parameters, (JsonSerializerOptions?)null),
-                        json =>
-                            JsonSerializer.Deserialize<IReadOnlyList<GenerationParameterSpec>>(
-                                json,
-                                (JsonSerializerOptions?)null
-                            ) ?? new List<GenerationParameterSpec>()
-                    )
+                    .HasConversion(GenerationParameterSpecConversion.Converter, GenerationParameterSpecConversion.Comparer)
                     .IsRequired();
 
                 spec.Property(s => s.OutputValueType).HasColumnName("output_value_type").HasMaxLength(100).IsRequired();

@@ -1,4 +1,5 @@
 using StackDuel.Application.ExecutionEngine;
+using StackDuel.Domain.TestCaseGeneration.ValueObjects;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -29,6 +30,8 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
 
     public string LanguageName => "JavaScript";
 
+    public IReadOnlySet<string> MaterializedValueTypes => JavaScriptStructures.ValueTypes;
+
     public string RenderBatch(
         string userCode,
         string? functionName,
@@ -41,7 +44,9 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
             cases.Select(c => new HarnessCase(
                 c.TestCaseId.ToString(),
                 c.Inputs.Select(ToJsonElement).ToArray(),
+                [.. c.Inputs.Select(input => input.ValueType)],
                 c.ExpectedOutput,
+                c.ExpectedValueType,
                 c.AssertStrategy.ToString(),
                 c.Tolerance,
                 c.CaseSensitive
@@ -69,10 +74,14 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
                 }
             }
 
+            {{JavaScriptStructures.Source}}
+
             describe("generated", () => {
                 for (const c of __cases) {
                     it(c.id, { timeout: {{perCaseTimeoutMs}} }, () => {
-                        const result = {{functionName}}(...c.args);
+                        const args = c.args.map((arg, index) => __materialize(arg, c.argTypes[index]));
+                        const raw = {{functionName}}(...args);
+                        const result = __dematerialize(raw, c.outputType);
                         const actual = typeof result === "string" ? result : JSON.stringify(result);
                         __outputs[c.id] = actual;
 
@@ -229,7 +238,9 @@ internal sealed class VitestJavaScriptBatchTemplateStrategy : IBatchCodeTemplate
     private sealed record HarnessCase(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("args")] JsonElement[] Args,
+        [property: JsonPropertyName("argTypes")] string[] ArgTypes,
         [property: JsonPropertyName("expected")] string Expected,
+        [property: JsonPropertyName("outputType")] string OutputType,
         [property: JsonPropertyName("strategy")] string Strategy,
         [property: JsonPropertyName("tolerance")] decimal? Tolerance,
         [property: JsonPropertyName("caseSensitive")] bool CaseSensitive

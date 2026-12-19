@@ -8,7 +8,7 @@ public class TestCaseGenerationJobTests
 {
     private static readonly GenerationParameterSpec[] ValidParameters =
     [
-        new("n", "integer", Min: -1000, Max: 1000, LengthMin: null, LengthMax: null, Charset: null),
+        new("n", "integer", [new RangeConstraint(-1000, 1000)]),
     ];
 
     private static TestCaseGenerationJob CreateJob() =>

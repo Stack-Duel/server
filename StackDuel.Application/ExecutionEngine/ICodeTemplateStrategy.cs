@@ -8,7 +8,8 @@ public sealed record CodeTemplateContext(
     string UserCode,
     string? FunctionName,
     IReadOnlyList<CodeTemplateInput> Inputs,
-    IReadOnlyList<CodeTemplateSourceFile>? AdditionalFiles = null
+    IReadOnlyList<CodeTemplateSourceFile>? AdditionalFiles = null,
+    string? OutputValueType = null
 );
 
 public sealed record CodeTemplateInput(string Value, string ValueType);
@@ -18,6 +19,9 @@ public sealed record ParsedExecutionOutput(string? UserLogs, string? ActualResul
 public interface ICodeTemplateStrategy
 {
     string LanguageName { get; }
+
+    /// <summary>Value types this language can shape into the structure a solution expects.</summary>
+    IReadOnlySet<string> MaterializedValueTypes => new HashSet<string>(StringComparer.Ordinal);
 
     string Render(CodeTemplateContext context);
 

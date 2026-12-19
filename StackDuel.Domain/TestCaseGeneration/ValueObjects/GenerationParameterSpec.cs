@@ -24,17 +24,6 @@ public sealed record GenerationParameterSpec
         this.Constraints = Constraints ?? [];
     }
 
-    public GenerationParameterSpec(
-        string Name,
-        string ValueType,
-        double? Min,
-        double? Max,
-        int? LengthMin,
-        int? LengthMax,
-        string? Charset
-    )
-        : this(Name, ValueType, BuildConstraints(Min, Max, LengthMin, LengthMax, Charset)) { }
-
     public string Name { get; }
 
     public string ValueType { get; }
@@ -46,26 +35,4 @@ public sealed record GenerationParameterSpec
 
     public bool Has(string constraintKind) =>
         Constraints.Any(constraint => constraint.Kind == constraintKind);
-
-    private static List<GenerationConstraint> BuildConstraints(
-        double? min,
-        double? max,
-        int? lengthMin,
-        int? lengthMax,
-        string? charset
-    )
-    {
-        List<GenerationConstraint> constraints = [];
-
-        if (min.HasValue || max.HasValue)
-            constraints.Add(new RangeConstraint(min, max));
-
-        if (lengthMin.HasValue || lengthMax.HasValue)
-            constraints.Add(new LengthConstraint(lengthMin, lengthMax));
-
-        if (charset is not null)
-            constraints.Add(new CharsetConstraint(charset));
-
-        return constraints;
-    }
 }
