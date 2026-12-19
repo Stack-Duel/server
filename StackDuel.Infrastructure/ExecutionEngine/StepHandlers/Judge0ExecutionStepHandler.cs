@@ -65,7 +65,7 @@ internal sealed partial class Judge0ExecutionStepHandler(
         if (generationSpecsError is not null)
             return Fail(generationSpecsError);
 
-        IReadOnlyCollection<string> structures = StructuresUsedBy(orderedTestCases!, generationSpecs);
+        IReadOnlyCollection<string> structures = GenerationStructureSupport.UsedBy(orderedTestCases!, generationSpecs);
 
         if (languageResult.VersionEntry!.ExecutionMode == TestExecutionMode.BatchedTestFramework)
         {
@@ -87,15 +87,13 @@ internal sealed partial class Judge0ExecutionStepHandler(
 
         var templateStrategy = templateResolver.Resolve(languageResult.Language!.Name.Value);
 
-        string[] unsupportedPerCase =
-        [
-            .. structures
-                .Where(valueType => !templateStrategy.MaterializedValueTypes.Contains(valueType))
-                .Order(StringComparer.Ordinal),
-        ];
+        IReadOnlyList<string> unsupportedPerCase = GenerationStructureSupport.Unsupported(
+            structures,
+            templateStrategy.MaterializedValueTypes
+        );
 
-        if (unsupportedPerCase.Length > 0)
-            return Fail(UnsupportedStructureMessage(languageResult.Language.Name.Value, unsupportedPerCase));
+        if (unsupportedPerCase.Count > 0)
+            return Fail(GenerationStructureSupport.Message(languageResult.Language.Name.Value, unsupportedPerCase));
 
         var (additionalFiles, additionalFilesError) = await ResolveAdditionalFilesAsync(
             setup.AdditionalFileBundleId,
@@ -140,20 +138,15 @@ internal sealed partial class Judge0ExecutionStepHandler(
 
         IBatchCodeTemplateStrategy batchStrategy = batchTemplateResolver.Resolve(context.LanguageName);
 
-        string[] unsupported =
-        [
-            .. batchCases!
-                .SelectMany(batchCase =>
-                    batchCase.Inputs.Select(input => input.ValueType).Append(batchCase.ExpectedValueType)
-                )
-                .Where(GenerationTypeCatalog.RequiresMaterialization)
-                .Where(valueType => !batchStrategy.MaterializedValueTypes.Contains(valueType))
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal),
-        ];
+        IReadOnlyList<string> unsupported = GenerationStructureSupport.Unsupported(
+            batchCases!.SelectMany(batchCase =>
+                batchCase.Inputs.Select(input => input.ValueType).Append(batchCase.ExpectedValueType)
+            ),
+            batchStrategy.MaterializedValueTypes
+        );
 
-        if (unsupported.Length > 0)
-            return Fail(UnsupportedStructureMessage(context.LanguageName, unsupported));
+        if (unsupported.Count > 0)
+            return Fail(GenerationStructureSupport.Message(context.LanguageName, unsupported));
 
         int perCaseTimeoutMs = context.Problem.TimeLimit.Milliseconds;
         string source = batchStrategy.RenderBatch(userCode, context.Setup.FunctionName, batchCases!, perCaseTimeoutMs);
@@ -181,35 +174,6 @@ internal sealed partial class Judge0ExecutionStepHandler(
 
         return new StepHandlerResult(Succeeded: true, ResponsePayload: JsonSerializer.Serialize(payload));
     }
-
-    private static IReadOnlyCollection<string> StructuresUsedBy(
-        IReadOnlyList<TestCase> testCases,
-        IReadOnlyDictionary<Guid, TestCaseGenerationSpec> generationSpecs
-    )
-    {
-        HashSet<string> structures = new(StringComparer.Ordinal);
-
-        foreach (TestCase testCase in testCases)
-        {
-            IEnumerable<string> inputTypes =
-                testCase.Source == TestCaseSource.Generated
-                    ? generationSpecs[testCase.GenerationSpecId!.Value].Parameters.Select(p => p.ValueType)
-                    : testCase.Inputs.Select(i => i.ValueType);
-
-            IEnumerable<string> valueTypes = inputTypes.Concat(
-                testCase.ExpectedOutputs.Select(expected => expected.ValueType)
-            );
-
-            foreach (string valueType in valueTypes.Where(GenerationTypeCatalog.RequiresMaterialization))
-                structures.Add(valueType);
-        }
-
-        return structures;
-    }
-
-    private static string UnsupportedStructureMessage(string languageName, IEnumerable<string> structures) =>
-        $"{languageName} cannot build the {string.Join(", ", structures.Order(StringComparer.Ordinal))} "
-        + "inputs this problem generates. Solve it in a language that can, or change the parameter value type.";
 
     private sealed record BatchExecutionContext(
         Problem Problem,
