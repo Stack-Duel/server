@@ -67,12 +67,6 @@ internal sealed partial class Judge0ExecutionStepHandler(
 
         IReadOnlyCollection<string> structures = StructuresUsedBy(orderedTestCases!, generationSpecs);
 
-        if (
-            structures.Count > 0
-            && languageResult.VersionEntry!.ExecutionMode != TestExecutionMode.BatchedTestFramework
-        )
-            return Fail(UnsupportedStructureMessage(languageResult.Language!.Name.Value, structures));
-
         if (languageResult.VersionEntry!.ExecutionMode == TestExecutionMode.BatchedTestFramework)
         {
             var batchContext = new BatchExecutionContext(
@@ -92,6 +86,16 @@ internal sealed partial class Judge0ExecutionStepHandler(
         }
 
         var templateStrategy = templateResolver.Resolve(languageResult.Language!.Name.Value);
+
+        string[] unsupportedPerCase =
+        [
+            .. structures
+                .Where(valueType => !templateStrategy.MaterializedValueTypes.Contains(valueType))
+                .Order(StringComparer.Ordinal),
+        ];
+
+        if (unsupportedPerCase.Length > 0)
+            return Fail(UnsupportedStructureMessage(languageResult.Language.Name.Value, unsupportedPerCase));
 
         var (additionalFiles, additionalFilesError) = await ResolveAdditionalFilesAsync(
             setup.AdditionalFileBundleId,

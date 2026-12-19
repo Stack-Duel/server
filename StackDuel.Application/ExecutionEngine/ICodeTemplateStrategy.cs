@@ -19,6 +19,9 @@ public interface ICodeTemplateStrategy
 {
     string LanguageName { get; }
 
+    /// <summary>Value types this language can shape into the structure a solution expects.</summary>
+    IReadOnlySet<string> MaterializedValueTypes => new HashSet<string>(StringComparer.Ordinal);
+
     string Render(CodeTemplateContext context);
 
     byte[]? BuildAdditionalFiles(CodeTemplateContext context) => null;
